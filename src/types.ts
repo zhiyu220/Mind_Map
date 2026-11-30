@@ -139,4 +139,6 @@ export interface Settings {
   walker?: 'girl' | 'boy';
   /** 時間鎖: opens only from `from` to `to` (HH:MM; 00:00 as the end is midnight), except on session days */
   timeLock?: { on: boolean; from: string; to: string };
+  /** 把這段路交給自己保管: how many sessions there were when it last asked (keep.ts) */
+  keepAsked?: number;
 }

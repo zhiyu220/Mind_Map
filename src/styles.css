@@ -692,3 +692,9 @@ html.covered-up body::after { content: ""; position: fixed; inset: 0; z-index: 9
 .diary-page .chips.static .chip { border: 0; background: #ede3cf; color: #5a4a30; font-size: 13px; padding: 4px 12px; }
 .dp-part { display: grid; gap: 4px; }
 .dp-turn { display: flex; justify-content: space-between; }
+
+/* 把這段路交給自己保管 */
+.keep { max-height: calc(100% - 40px); overflow-y: auto; }
+.keep .keep-why { text-align: center; }
+.keep > .ghost { justify-self: center; }
+.keep-picture { width: 100%; border-radius: 14px; border: 2px solid var(--ink); display: block; }
