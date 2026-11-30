@@ -285,14 +285,17 @@ test('字體大小: the text grows, stays after reopening, and the road\'s dates
   await page.getByRole('button', { name: '全部紀錄' }).click();
   const before = await size('.book-row b');
   await page.getByRole('button', { name: '設定' }).click();
-  await page.getByRole('radio', { name: '大' }).click();
-  await expect(page.locator('html')).toHaveAttribute('data-font', 'large');
+  const slider = page.getByRole('slider', { name: '字體大小' });
+  await slider.fill('-3');
+  await expect(page.locator('html')).toHaveAttribute('data-font', '-3');
+  await slider.fill('1');
+  await expect(page.locator('html')).toHaveAttribute('data-font', '1');
   await page.getByRole('button', { name: '返回' }).click();
-  expect(await size('.book-row b')).toBeCloseTo(before * 1.2, 1);
+  expect(await size('.book-row b')).toBeCloseTo(before * 1.15, 1);
   // nothing in the sheet is wider than the phone
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   await page.reload();
-  await expect(page.locator('html')).toHaveAttribute('data-font', 'large');
+  await expect(page.locator('html')).toHaveAttribute('data-font', '1');
   expect(await size('.lbl')).toBe(13);
 });

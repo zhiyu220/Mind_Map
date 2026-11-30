@@ -173,9 +173,9 @@ function Main() {
   // 字體大小: <html data-font> scales every text size in styles.css
   useEffect(() => {
     const root = document.documentElement;
-    if (settings.fontSize && settings.fontSize !== 'normal') root.dataset.font = settings.fontSize;
+    if (settings.fontStep) root.dataset.font = String(settings.fontStep);
     else delete root.dataset.font;
-  }, [settings.fontSize]);
+  }, [settings.fontStep]);
 
   // the 「Mind Map」 playlist follows the road: any added, changed or removed song updates it
   const songKey = useMemo(() => (sessions ? playlistUris(sessions).join(',') : null), [sessions]);

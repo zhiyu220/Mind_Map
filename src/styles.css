@@ -43,8 +43,10 @@
   /* 字體大小 (設定): every text size is multiplied by this */
   --fs: 1;
 }
-:root[data-font="small"] { --fs: .9; }
-:root[data-font="large"] { --fs: 1.2; }
+:root[data-font="-3"] { --fs: .8; }
+:root[data-font="-2"] { --fs: .87; }
+:root[data-font="-1"] { --fs: .93; }
+:root[data-font="1"] { --fs: 1.15; }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
     --sky: #23396a; --sky-stroke: #2c4479; --cloud: #4d6190; --sun: #f6e8a6; --mtn: #2f4d6a;
@@ -420,6 +422,20 @@ img.cover { object-fit: cover; }
 .settings h3 { margin: 0; font-size: calc(18px * var(--fs)); font-weight: 400; }
 .settings .tiny { margin: 0; line-height: 1.6; }
 .settings .version { text-align: center; margin-top: 8px; font-variant-numeric: tabular-nums; }
+/* 字體大小: a slider of 5 steps between a small A and a big A */
+.font-range { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.font-a { flex: none; color: var(--sheet-ink); font-size: 24px; line-height: 1; }
+.font-a.small { font-size: 14px; }
+.font-track { flex: 1; min-width: 0; position: relative; padding-bottom: 10px; }
+.font-range input { display: block; width: 100%; height: 32px; margin: 0; background: none; -webkit-appearance: none; appearance: none; }
+.font-range input::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: var(--sheet-line); }
+.font-range input::-moz-range-track { height: 6px; border-radius: 999px; background: var(--sheet-line); }
+.font-range input::-webkit-slider-thumb { -webkit-appearance: none; appearance: none; width: 26px; height: 26px; margin-top: -10px; border-radius: 50%; border: 2.5px solid var(--ink); background: var(--chip-on); box-shadow: 0 2px 0 var(--ink); }
+.font-range input::-moz-range-thumb { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--ink); background: var(--chip-on); box-shadow: 0 2px 0 var(--ink); }
+/* the 5 stops, under the track; the usual size a little longer */
+.font-ticks { position: absolute; left: 11px; right: 11px; bottom: 0; display: flex; justify-content: space-between; align-items: flex-end; pointer-events: none; }
+.font-ticks i { width: 4px; height: 6px; border-radius: 2px; background: var(--sheet-soft); }
+.font-ticks i.usual { height: 10px; }
 .settings code { font-size: calc(12px * var(--fs)); word-break: break-all; user-select: text; -webkit-user-select: text; }
 .row-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
 .backup-form { display: grid; gap: 8px; }
