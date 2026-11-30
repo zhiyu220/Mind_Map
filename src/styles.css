@@ -657,3 +657,9 @@ html.covered-up body::after { content: ""; position: fixed; inset: 0; z-index: 9
 .show-list li:last-child { border-bottom: 0; }
 .show-list .n { font-size: calc(22px * var(--fs)); color: #c9a46a; line-height: 1.45; flex: none; }
 .show-list p { margin: 0; font-size: calc(26px * var(--fs)); line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* 把這段路交給自己保管 */
+.keep { max-height: calc(100% - 40px); overflow-y: auto; }
+.keep .keep-why { text-align: center; }
+.keep > .ghost { justify-self: center; }
+.keep-picture { width: 100%; border-radius: 14px; border: 2px solid var(--ink); display: block; }

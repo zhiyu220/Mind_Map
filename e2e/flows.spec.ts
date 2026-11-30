@@ -299,3 +299,55 @@ test('字體大小: the text grows, stays after reopening, and the road\'s dates
   await expect(page.locator('html')).toHaveAttribute('data-font', '1');
   expect(await size('.lbl')).toBe(13);
 });
+
+test('every third session, it offers to keep a backup and a picture of the road with no words', async ({ page }) => {
+  // two sessions already on the road
+  await page.evaluate(async () => {
+    const req = indexedDB.open('my-sky');
+    const db = await new Promise<IDBDatabase>(r => (req.onsuccess = () => r(req.result)));
+    const st = db.transaction('sessions', 'readwrite').objectStore('sessions');
+    for (const [id, days] of [['s1', 42], ['s2', 35]] as const) {
+      const d = new Date(Date.now() - days * 864e5);
+      const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      st.put({ id, date, weather: 'sun', moods: [], topics: [], quote: '', notes: '只在手機裡的話', done: true, createdAt: +d, updatedAt: +d });
+    }
+    await new Promise(r => (st.transaction.oncomplete = r));
+    db.close();
+  });
+  await page.reload();
+
+  await page.getByRole('button', { name: '記下今天' }).click();
+  await page.getByRole('button', { name: '有，今天去了' }).click();
+  await page.locator('.weathers .wbtn').first().click();
+  await page.getByRole('button', { name: '這樣就好' }).click();
+  // with a guess at the next session, that's asked first
+  await expect(page.getByText(/要不要把這段路交給自己保管|下次是/)).toBeVisible();
+  const notYet = page.getByRole('button', { name: '還不知道' });
+  if (await notYet.isVisible()) await notYet.click();
+
+  await expect(page.getByText('要不要把這段路交給自己保管？')).toBeVisible();
+  await page.getByRole('button', { name: '好，存一份' }).click();
+  await page.locator('#keep-pw').fill('my backup');
+  await page.locator('#keep-pw2').fill('my backup');
+  const backup = page.waitForEvent('download');
+  await page.getByRole('button', { name: '存到「檔案」' }).click();
+  const fs = await import('node:fs/promises');
+  expect(await fs.readFile(await (await backup).path(), 'utf8')).not.toContain('只在手機裡的話');
+
+  await expect(page.locator('.keep-picture')).toBeVisible();
+  const picture = page.waitForEvent('download');
+  await page.getByRole('button', { name: '存風景圖' }).click();
+  const jpg = await fs.readFile(await (await picture).path());
+  expect(jpg.subarray(0, 2).toString('hex')).toBe('ffd8');
+  expect(jpg.length).toBeGreaterThan(30_000);
+
+  // asked once: the next session doesn't ask again
+  await page.reload();
+  expect(await page.evaluate(async () => {
+    const req = indexedDB.open('my-sky');
+    const db = await new Promise<IDBDatabase>(r => (req.onsuccess = () => r(req.result)));
+    const row = await new Promise<{ value: { keepAsked?: number } }>(r => { const q = db.transaction('kv').objectStore('kv').get('settings'); q.onsuccess = () => r(q.result); });
+    db.close();
+    return row.value.keepAsked;
+  })).toBe(3);
+});
