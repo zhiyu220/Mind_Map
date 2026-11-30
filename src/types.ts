@@ -133,6 +133,8 @@ export interface Settings {
   season?: 'auto' | 'spring' | 'summer' | 'autumn' | 'winter';
   /** 先休息一陣子: sessions are paused, so the home screen counts no days */
   resting?: boolean;
+  /** 字體大小: steps from the usual size, -3 (smallest) to 1 (bigger), 0 by default; the road's date labels stay as they are */
+  fontStep?: number;
   /** the walker on the road */
   walker?: 'girl' | 'boy';
   /** 時間鎖: opens only from `from` to `to` (HH:MM; 00:00 as the end is midnight), except on session days */
