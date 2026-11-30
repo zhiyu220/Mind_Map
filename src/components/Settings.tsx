@@ -14,6 +14,8 @@ import { useToast } from './Toast';
 
 
 const SKY_MODES: [NonNullable<S['sky']>, string][] = [['time', '晚上變成夜空'], ['phone', '跟著手機的深色模式'], ['day', '一直是白天']];
+/** 字體大小 slider, from -3 to 1 */
+const FONT_STEPS: Record<number, string> = { [-3]: '最小', [-2]: '小', [-1]: '小一點', 0: '標準', 1: '大' };
 const WALKERS: [NonNullable<S['walker']>, string][] = [['girl', '女生'], ['boy', '男生']];
 const SEASONS: [NonNullable<S['season']>, string][] = [['auto', '跟著日子'], ['spring', '春天'], ['summer', '夏天'], ['autumn', '秋天'], ['winter', '冬天']];
 
@@ -132,6 +134,20 @@ export default function Settings({ settings, onClose }: { settings: S; onClose: 
                 onClick={() => saveSettings({ sky: k })}>{name}</button>
             ))}
           </div>
+        </div>
+
+        <div className="group">
+          <h3>字體大小</h3>
+          <div className="font-range">
+            <span className="font-a small" aria-hidden="true">A</span>
+            <div className="font-track">
+              <input type="range" min={-3} max={1} step={1} value={settings.fontStep ?? 0} aria-label="字體大小" aria-valuetext={FONT_STEPS[settings.fontStep ?? 0]}
+                onChange={e => saveSettings({ fontStep: Number(e.target.value) })} />
+              <div className="font-ticks" aria-hidden="true">{[-3, -2, -1, 0, 1].map(k => <i key={k} className={k === 0 ? 'usual' : undefined} />)}</div>
+            </div>
+            <span className="font-a" aria-hidden="true">A</span>
+          </div>
+          <p className="tiny">{FONT_STEPS[settings.fontStep ?? 0]}{(settings.fontStep ?? 0) === 0 ? '' : '・長一點的點是標準'}</p>
         </div>
 
         <div className="group">

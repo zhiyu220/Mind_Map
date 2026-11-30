@@ -218,8 +218,11 @@ test('the mood wheel: a word from a family, one of your own, and the same as las
   await page.getByRole('button', { name: '收起來' }).click();
   await page.getByRole('button', { name: '記下來' }).click();
   await expect(page.locator('.toast')).toContainText('記下來了');
-  await expect(page.locator('.day .chips.static')).toContainText('擔心');
-  await expect(page.locator('.day .chips.static')).toContainText('搬家好累');
+  await expect(page.locator('.dr-moods')).toContainText('擔心');
+  await expect(page.locator('.dr-moods')).toContainText('搬家好累');
+  // one day opens as its own page, with its moods
+  await page.locator('.diary-row').first().click();
+  await expect(page.locator('.diary-page .chips.static')).toContainText('搬家好累');
 });
 
 /** Selects some of the words shown on a page, as a finger would. */
@@ -246,12 +249,14 @@ test('想帶去說: words from the diary go in the backpack, sealed, and only th
   await page.getByRole('button', { name: '收起來' }).click();
   await page.getByRole('button', { name: '記下來' }).click();
   await expect(page.locator('.toast')).toContainText('記下來了');
-
+  // the diary lists the days; the words can be picked on the day's own page
+  await page.locator('.diary-row', { hasText: '開會時先道歉了' }).click();
   await selectWords(page, '是一直在想別人會不會不高興。');
   await page.getByRole('button', { name: '放進背包' }).click();
   await expect(page.locator('.toast')).toContainText('放進背包了，放在「沉沉的」');
 
-  await page.getByRole('button', { name: '想帶去說的背包 ›' }).click();
+  await page.getByRole('button', { name: '回到這段路上' }).click();
+  await page.getByRole('button', { name: '想帶去說的背包' }).click();
   await expect(page.locator('.pack-group', { hasText: '沉沉的' })).toContainText('是一直在想別人會不會不高興。');
   await page.getByRole('button', { name: '＋ 自己寫一句' }).click();
   await page.locator('#pack-text').fill('媽媽那通電話');
@@ -277,4 +282,101 @@ test('想帶去說: words from the diary go in the backpack, sealed, and only th
   await expect(shown).not.toContainText('是一直在想別人會不會不高興');
   await page.getByRole('button', { name: '看完了，還給我' }).click();
   await expect(page.locator('section[aria-label="去說說話之前"]')).toBeVisible();
+});
+
+test('字體大小: the text grows, stays after reopening, and the road\'s dates stay put', async ({ page }) => {
+  await recordToday(page);
+  const size = (sel: string) => page.locator(sel).first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  await page.getByRole('button', { name: '全部紀錄' }).click();
+  const before = await size('.book-row b');
+  await page.getByRole('button', { name: '設定' }).click();
+  const slider = page.getByRole('slider', { name: '字體大小' });
+  await slider.fill('-3');
+  await expect(page.locator('html')).toHaveAttribute('data-font', '-3');
+  await slider.fill('1');
+  await expect(page.locator('html')).toHaveAttribute('data-font', '1');
+  await page.getByRole('button', { name: '返回' }).click();
+  expect(await size('.book-row b')).toBeCloseTo(before * 1.15, 1);
+  // nothing in the sheet is wider than the phone
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-font', '1');
+  expect(await size('.lbl')).toBe(13);
+});
+
+test('every third session, it offers to keep a backup and a picture of the road with no words', async ({ page }) => {
+  // two sessions already on the road
+  await page.evaluate(async () => {
+    const req = indexedDB.open('my-sky');
+    const db = await new Promise<IDBDatabase>(r => (req.onsuccess = () => r(req.result)));
+    const st = db.transaction('sessions', 'readwrite').objectStore('sessions');
+    for (const [id, days] of [['s1', 42], ['s2', 35]] as const) {
+      const d = new Date(Date.now() - days * 864e5);
+      const date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      st.put({ id, date, weather: 'sun', moods: [], topics: [], quote: '', notes: '只在手機裡的話', done: true, createdAt: +d, updatedAt: +d });
+    }
+    await new Promise(r => (st.transaction.oncomplete = r));
+    db.close();
+  });
+  await page.reload();
+
+  await page.getByRole('button', { name: '記下今天' }).click();
+  await page.getByRole('button', { name: '有，今天去了' }).click();
+  await page.locator('.weathers .wbtn').first().click();
+  await page.getByRole('button', { name: '這樣就好' }).click();
+  // with a guess at the next session, that's asked first
+  await expect(page.getByText(/要不要把這段路交給自己保管|下次是/)).toBeVisible();
+  const notYet = page.getByRole('button', { name: '還不知道' });
+  if (await notYet.isVisible()) await notYet.click();
+
+  await expect(page.getByText('要不要把這段路交給自己保管？')).toBeVisible();
+  await page.getByRole('button', { name: '好，存一份' }).click();
+  await page.locator('#keep-pw').fill('my backup');
+  await page.locator('#keep-pw2').fill('my backup');
+  const backup = page.waitForEvent('download');
+  await page.getByRole('button', { name: '存到「檔案」' }).click();
+  const fs = await import('node:fs/promises');
+  expect(await fs.readFile(await (await backup).path(), 'utf8')).not.toContain('只在手機裡的話');
+
+  await expect(page.locator('.keep-picture')).toBeVisible();
+  const picture = page.waitForEvent('download');
+  await page.getByRole('button', { name: '存風景圖' }).click();
+  const jpg = await fs.readFile(await (await picture).path());
+  expect(jpg.subarray(0, 2).toString('hex')).toBe('ffd8');
+  expect(jpg.length).toBeGreaterThan(30_000);
+
+  // asked once: the next session doesn't ask again
+  await page.reload();
+  expect(await page.evaluate(async () => {
+    const req = indexedDB.open('my-sky');
+    const db = await new Promise<IDBDatabase>(r => (req.onsuccess = () => r(req.result)));
+    const row = await new Promise<{ value: { keepAsked?: number } }>(r => { const q = db.transaction('kv').objectStore('kv').get('settings'); q.onsuccess = () => r(q.result); });
+    db.close();
+    return row.value.keepAsked;
+  })).toBe(3);
+});
+
+test('貼上整理好的: a tidied-up paste is sorted into the pages, sealed, and a sentence can be tapped as the one to keep', async ({ page }) => {
+  await setPin(page, '135790');
+  await page.getByRole('button', { name: '記下今天' }).click();
+  await page.getByRole('button', { name: '有，今天去了' }).click();
+  await page.getByRole('button', { name: /貼上來/ }).click();
+  await page.locator('#paste').fill('【天氣】下雨\n【心情】焦慮、被理解\n【談了什麼】家庭\n【印象最深的一句話】\n【筆記】\n我很怕讓媽媽失望。諮商師說可以先照顧自己。');
+  await page.getByRole('button', { name: '分好格' }).click();
+  await expect(page.locator('.pasted')).toContainText('下雨');
+  await page.getByRole('button', { name: '照這樣填進去' }).click();
+
+  // on to the mood page, filled in, to look it over
+  await expect(page.getByRole('heading', { name: '現在的心情' })).toBeVisible();
+  await page.getByRole('button', { name: '下一題' }).click();
+  await expect(page.getByRole('button', { name: '家庭' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: '下一題' }).click();
+
+  // 點一句
+  await page.locator('.pick-lines').getByRole('button', { name: '諮商師說可以先照顧自己。' }).click();
+  await expect(page.locator('#quote')).toHaveValue('諮商師說可以先照顧自己。');
+  await page.getByRole('button', { name: '存起來' }).or(page.getByRole('button', { name: '先存起來' })).click();
+  await expect(page.locator('section[aria-label="記錄今天的諮商"]')).toHaveCount(0);
+  expect(await onDisk(page)).not.toContain('照顧自己');
 });

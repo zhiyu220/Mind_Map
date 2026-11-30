@@ -24,6 +24,8 @@ import Prep from './components/Prep';
 import { JarSheet, LampSheet } from './components/Lamp';
 import { ToastProvider, useToast } from './components/Toast';
 import { PackSheet, ShowSheet } from './components/Pack';
+import { KeepSheet } from './components/Keep';
+import { keepDue } from './lib/keep';
 
 type View =
   | { kind: 'ask' }
@@ -32,7 +34,9 @@ type View =
   // quick: opened to write one thing; the sheet closes once it's saved. write: starts with the text box open
   | { kind: 'road'; after: string | null; quick?: boolean; write?: boolean }
   // after recording today: "下次是 10/28（週二）嗎？"
-  | { kind: 'askNext'; date: string; done: boolean }
+  | { kind: 'askNext'; date: string; done: boolean; keep?: number }
+  // 把這段路交給自己保管, every few sessions (keep.ts); count is how many sessions there are now
+  | { kind: 'keep'; count: number; saved?: string }
   // the lamp (write down what just made sense) and the jar at the start (where those are kept)
   | { kind: 'lamp' }
   | { kind: 'jar' }
@@ -170,6 +174,13 @@ function Main() {
   // night sky after dark, and the meadow's season
   useEffect(() => followSky(settings.sky ?? 'time', settings.season), [settings.sky, settings.season]);
 
+  // 字體大小: <html data-font> scales every text size in styles.css
+  useEffect(() => {
+    const root = document.documentElement;
+    if (settings.fontStep) root.dataset.font = String(settings.fontStep);
+    else delete root.dataset.font;
+  }, [settings.fontStep]);
+
   // the 「Mind Map」 playlist follows the road: any added, changed or removed song updates it
   const songKey = useMemo(() => (sessions ? playlistUris(sessions).join(',') : null), [sessions]);
   useEffect(() => {
@@ -214,7 +225,10 @@ function Main() {
       setLineIdx(null);
       // ask once whether the next one keeps the same gap; nothing is saved unless you say so
       const guess = settings.resting || upcoming(settings.nextSession, today) ? null : guessNext([...sessions, s].sort(byDate).map(x => x.date), today);
-      if (guess) setView({ kind: 'askNext', date: guess, done });
+      const count = sessions.length + 1;
+      const keep = done && keepDue(count, settings.keepAsked) ? count : undefined;
+      if (guess) setView({ kind: 'askNext', date: guess, done, keep });
+      else if (keep) setView({ kind: 'keep', count: keep, saved: '存好了。' });
       else {
         close();
         say(done ? '存好了' : '先存起來了，想補的時候再點那個點');
@@ -259,16 +273,18 @@ function Main() {
       </>
     );
   } else if (view?.kind === 'askNext') {
-    const d = view.date;
+    const d = view.date, keep = view.keep;
+    // then, every few sessions, 把這段路交給自己保管
+    const afterAsk = () => (keep ? setView({ kind: 'keep', count: keep }) : close());
     sheet = (
       <>
-        <div className="scrim" onClick={close} />
+        <div className="scrim" onClick={afterAsk} />
         <div className="ask" role="dialog" aria-label="下次諮商">
           <small className="saved-note">{view.done ? '存好了。' : '先存起來了，想補的時候再點那個點。'}</small>
           <h3>下次是 {long(d)}（{weekday(d)}）嗎？</h3>
           <div className="row-buttons even">
-            <button className="pill" type="button" onClick={async () => (await saveSettings({ nextSession: d }), close(), say('記住了'))}>對</button>
-            <button className="pill" type="button" onClick={close}>還不知道</button>
+            <button className="pill" type="button" onClick={async () => (await saveSettings({ nextSession: d }), afterAsk(), say('記住了'))}>對</button>
+            <button className="pill" type="button" onClick={afterAsk}>還不知道</button>
           </div>
         </div>
       </>
@@ -385,6 +401,8 @@ function Main() {
     );
   } else if (view?.kind === 'jar') {
     sheet = <JarSheet sessions={sessions} onPack={() => setView({ kind: 'pack', back: view })} onClose={close} />;
+  } else if (view?.kind === 'keep') {
+    sheet = <KeepSheet count={view.count} saved={view.saved} onClose={close} />;
   } else if (view?.kind === 'prep') {
     sheet = (
       <Prep
@@ -410,7 +428,7 @@ function Main() {
   return (
     <div className="page">
       {/* hidden and still under a full-page sheet, so typing doesn't compete with the landscape */}
-      <div className={`home${sheet && view?.kind !== 'ask' && view?.kind !== 'askNext' && view?.kind !== 'next' && view?.kind !== 'song' ? ' covered' : ''}`} inert={!!sheet}>
+      <div className={`home${sheet && view?.kind !== 'ask' && view?.kind !== 'askNext' && view?.kind !== 'next' && view?.kind !== 'song' && view?.kind !== 'keep' ? ' covered' : ''}`} inert={!!sheet}>
       <div dangerouslySetInnerHTML={{ __html: SKY }} style={{ display: 'contents' }} />
       <Landscape
         sessions={sessions}
