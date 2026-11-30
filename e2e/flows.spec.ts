@@ -356,3 +356,27 @@ test('every third session, it offers to keep a backup and a picture of the road 
     return row.value.keepAsked;
   })).toBe(3);
 });
+
+test('貼上整理好的: a tidied-up paste is sorted into the pages, sealed, and a sentence can be tapped as the one to keep', async ({ page }) => {
+  await setPin(page, '135790');
+  await page.getByRole('button', { name: '記下今天' }).click();
+  await page.getByRole('button', { name: '有，今天去了' }).click();
+  await page.getByRole('button', { name: /貼上來/ }).click();
+  await page.locator('#paste').fill('【天氣】下雨\n【心情】焦慮、被理解\n【談了什麼】家庭\n【印象最深的一句話】\n【筆記】\n我很怕讓媽媽失望。諮商師說可以先照顧自己。');
+  await page.getByRole('button', { name: '分好格' }).click();
+  await expect(page.locator('.pasted')).toContainText('下雨');
+  await page.getByRole('button', { name: '照這樣填進去' }).click();
+
+  // on to the mood page, filled in, to look it over
+  await expect(page.getByRole('heading', { name: '現在的心情' })).toBeVisible();
+  await page.getByRole('button', { name: '下一題' }).click();
+  await expect(page.getByRole('button', { name: '家庭' })).toHaveAttribute('aria-pressed', 'true');
+  await page.getByRole('button', { name: '下一題' }).click();
+
+  // 點一句
+  await page.locator('.pick-lines').getByRole('button', { name: '諮商師說可以先照顧自己。' }).click();
+  await expect(page.locator('#quote')).toHaveValue('諮商師說可以先照顧自己。');
+  await page.getByRole('button', { name: '存起來' }).or(page.getByRole('button', { name: '先存起來' })).click();
+  await expect(page.locator('section[aria-label="記錄今天的諮商"]')).toHaveCount(0);
+  expect(await onDisk(page)).not.toContain('照顧自己');
+});

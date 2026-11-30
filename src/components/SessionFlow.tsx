@@ -6,6 +6,8 @@ import { saveDraft } from '../lib/draft';
 import { WeatherPicker } from './Weather';
 import SongPicker from './SongPicker';
 import MoodPicker from './MoodPicker';
+import PasteIn from './PasteIn';
+import { sentencesOf, type Pasted } from '../lib/paste';
 
 export type Draft = Pick<Session, 'moods' | 'topics' | 'quote' | 'notes' | 'raw' | 'takeHome' | 'leave' | 'bringLeave'> & { weather: Weather | null; song?: Song; date?: string };
 
@@ -38,6 +40,7 @@ export default function SessionFlow({ initial, mode, takenDates = [], editId, cu
   const [step, setStep] = useState(0);
   const [adding, setAdding] = useState(false);
   const [newTopic, setNewTopic] = useState('');
+  const [pasting, setPasting] = useState(false);
   const k = steps[step];
   const skip = editId ? { session: editId } : undefined;
   const today = todayKey();
@@ -53,6 +56,29 @@ export default function SessionFlow({ initial, mode, takenDates = [], editId, cu
     if (!d.weather || (steps.includes('date') && !d.date)) return onClose();
     onSave({ ...d, weather: d.weather }, done);
   };
+  // 貼上整理好的: what was pasted fills the pages; what was already written stays
+  const applyPaste = (p: Pasted) => {
+    const add = (had: string | undefined, more: string | undefined) => {
+      const a = had?.trim() ?? '';
+      if (!more || a.includes(more)) return had ?? '';
+      return a ? `${a}\n\n${more}` : more;
+    };
+    setD(cur => ({
+      ...cur,
+      weather: p.weather ?? cur.weather,
+      moods: [...new Set([...cur.moods, ...p.moods])],
+      topics: [...new Set([...cur.topics, ...p.topics])],
+      quote: p.quote ?? cur.quote,
+      notes: add(cur.notes, p.notes),
+      takeHome: p.takeHome ?? cur.takeHome,
+      leave: p.leave ?? cur.leave
+    }));
+    setPasting(false);
+    // to the next page, to look it over; without a weather, it's still to be picked here
+    if (p.weather ?? d.weather) setStep(steps.indexOf('mood'));
+  };
+  // 點一句: the sentences already written, to tap one as 印象最深的一句話
+  const lines = k === 'quote' ? sentencesOf(d.raw, d.notes, d.takeHome, d.leave) : [];
   const last = step === steps.length - 1;
   const next = () => (last ? save(true) : setStep(step + 1));
   const canGo = k === 'date' ? !!d.date && d.date <= today : k === 'weather' ? !!d.weather : true;
@@ -69,11 +95,15 @@ export default function SessionFlow({ initial, mode, takenDates = [], editId, cu
             <i key={i} className={i < step ? 'done' : i === step ? 'now' : ''} />
           ))}
         </div>
-        <button className="ghost" type="button" onClick={() => setStep(step - 1)} style={{ visibility: step ? 'visible' : 'hidden' }}>
+        <button className="ghost" type="button" onClick={() => { setPasting(false); setStep(step - 1); }} style={{ visibility: step ? 'visible' : 'hidden' }}>
           上一題
         </button>
       </div>
 
+      {pasting ? (
+        <PasteIn customTopics={customTopics} onApply={applyPaste} onCancel={() => setPasting(false)} />
+      ) : (
+      <>
       <div className="sheet-body" key={k}>
         {k === 'date' && (
           <>
@@ -88,6 +118,8 @@ export default function SessionFlow({ initial, mode, takenDates = [], editId, cu
             <h2 className="q">{past ? '那天的天氣是？' : '今天的天氣是？'}</h2>
             <p className="sub">選一個最接近的就好。</p>
             <WeatherPicker value={d.weather} onChange={w => set({ weather: w })} />
+            {/* already talked it over with a chat app: paste what it tidied up, and it's sorted into the pages */}
+            <button className="paste-open" type="button" onClick={() => setPasting(true)}>有整理好的？貼上來，自動分好格</button>
             {/* right after the session, before thinking it over: as it is, no tidying up */}
             {!past && (
               <label className="raw">
@@ -139,6 +171,18 @@ export default function SessionFlow({ initial, mode, takenDates = [], editId, cu
           <>
             <h2 className="q">印象最深的一句話</h2>
             <textarea id="quote" className="field" placeholder="記得的那句話" value={d.quote} onChange={e => set({ quote: e.target.value })} />
+            {lines.length > 0 && (
+              <div className="pick-lines">
+                <p className="tiny">想不起來的話，從寫過的裡面點一句：</p>
+                <ul>
+                  {lines.map(l => (
+                    <li key={l}>
+                      <button type="button" aria-pressed={d.quote.trim() === l} onClick={() => set({ quote: l })}>{l}</button>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
           </>
         )}
         {k === 'notes' && (
@@ -189,6 +233,8 @@ export default function SessionFlow({ initial, mode, takenDates = [], editId, cu
           {last ? '完成' : '下一題'}
         </button>
       </div>
+      </>
+      )}
     </section>
   );
 }
