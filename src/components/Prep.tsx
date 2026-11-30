@@ -2,11 +2,10 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PackItem, Practice, RoadNote, Session } from '../types';
 import { chooseLeave, choosePack, leaveChosen } from '../lib/store';
-import { fromLine } from './Pack';
+import { fromLine, PackIcon, WeatherDots } from './Pack';
 import { WEATHER_NAME } from '../types';
 import { firstLine } from './Book';
 import { countdown, long, short } from '../lib/dates';
-import { WeatherIcon } from './Weather';
 import { Sprouts } from './Practices';
 
 interface Props {
@@ -49,16 +48,22 @@ export default function Prep({ sessions, road, practices, today, nextSession, pa
     <section className="sheet" role="dialog" aria-label="去說說話之前">
       <div className="sheet-head">
         <button className="ghost" type="button" onClick={onClose}>回到小路</button>
+        {c && <span className="tiny">{c.big === '就是今天' ? '今天' : c.big} · {c.small}</span>}
       </div>
       <div className="sheet-body prep">
-        <div>
-          {c && <div className="label">{c.big === '就是今天' ? '今天' : c.big} · {c.small}</div>}
-          <h2 className="q" style={{ marginTop: 4 }}>去說說話之前</h2>
-          <p className="sub" style={{ margin: "8px 0 0" }}>打開背包看看。不用全部說，挑一個就好。</p>
+        <div className="pack-hero">
+          <PackIcon />
+          <div>
+            <h2 className="q">去說說話之前</h2>
+            <p className="sub">不用全部說，挑一個就好。</p>
+          </div>
         </div>
 
-        <div className="prep-box">
-          <div className="label">想帶去說 · 勾想說的</div>
+        <div className="prep-sec">
+          <div className="prep-sec-head">
+            <span>想帶去說</span>
+            <button className="linkish small" type="button" onClick={onOpenPack}>{leave || items.length ? '＋ 再放一句' : '打開背包'}</button>
+          </div>
           {leave || items.length ? (
             <ul className="pack-check">
               {leave && (
@@ -81,8 +86,31 @@ export default function Prep({ sessions, road, practices, today, nextSession, pa
           ) : (
             <p className="tiny">背包還是空的。在日記裡選一段字，按「放進背包」。</p>
           )}
-          <button className="linkish small" type="button" onClick={onOpenPack}>打開背包，再放一句</button>
         </div>
+
+        {(last || weathers.length > 0) && (
+          <div className="prep-sec">
+            <div className="prep-sec-head"><span>{last ? `${short(last.date)} 之後的天氣` : '這段日子的天氣'}</span></div>
+            {weathers.length ? (
+              <div className="prep-dots">
+                {last && (
+                  <span className="first" title={`${long(last.date)}，${WEATHER_NAME[last.weather]}`}>
+                    <WeatherDots days={[{ key: last.id, w: last.weather }]} />
+                    <small>{short(last.date)}</small>
+                  </span>
+                )}
+                {weathers.map(n => (
+                  <span key={n.id} title={`${long(n.date)}，${WEATHER_NAME[n.weather!]}`}>
+                    <WeatherDots days={[{ key: n.id, w: n.weather! }]} />
+                    <small>{short(n.date)}</small>
+                  </span>
+                ))}
+              </div>
+            ) : (
+              <p className="tiny">路上還沒記天氣。</p>
+            )}
+          </div>
+        )}
 
         {quoted && (
           <div className="prep-box">
@@ -112,27 +140,6 @@ export default function Prep({ sessions, road, practices, today, nextSession, pa
           </button>
         </div>
 
-        {(last || weathers.length > 0) && (
-          <div className="prep-box">
-            <div className="label">{last ? `${short(last.date)} 之後的天氣` : '這段日子的天氣'}</div>
-            <div className="prep-weather">
-              {last && (
-                <span className="prep-w first" title={`${long(last.date)}，${WEATHER_NAME[last.weather]}`}>
-                  <WeatherIcon w={last.weather} />
-                  <small>{short(last.date)}</small>
-                </span>
-              )}
-              {weathers.map(n => (
-                <span key={n.id} className="prep-w" title={`${long(n.date)}，${WEATHER_NAME[n.weather!]}`}>
-                  <WeatherIcon w={n.weather!} />
-                  <small>{short(n.date)}</small>
-                </span>
-              ))}
-              {!weathers.length && <span className="tiny">路上還沒記天氣。</span>}
-            </div>
-          </div>
-        )}
-
         {tried.length > 0 && (
           <div className="prep-box">
             <div className="label">想練習的事 · 試的時候發生了什麼？</div>
@@ -150,7 +157,10 @@ export default function Prep({ sessions, road, practices, today, nextSession, pa
       </div>
       {chosen.length > 0 && (
         <div className="sheet-foot center">
-          <button className="pill" type="button" onClick={() => onShow(chosen)}>拿給諮商師看（{chosen.length} 則）</button>
+          <button className="pill dark" type="button" onClick={() => onShow(chosen)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="3" width="12" height="18" rx="2.5" /><path d="M11 18h2" /></svg>
+            拿給諮商師看（{chosen.length} 則）
+          </button>
           <small className="tiny">只顯示勾起來的，不會存成檔案</small>
         </div>
       )}
