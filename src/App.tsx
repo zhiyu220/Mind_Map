@@ -170,6 +170,13 @@ function Main() {
   // night sky after dark, and the meadow's season
   useEffect(() => followSky(settings.sky ?? 'time', settings.season), [settings.sky, settings.season]);
 
+  // 字體大小: <html data-font> scales every text size in styles.css
+  useEffect(() => {
+    const root = document.documentElement;
+    if (settings.fontStep) root.dataset.font = String(settings.fontStep);
+    else delete root.dataset.font;
+  }, [settings.fontStep]);
+
   // the 「Mind Map」 playlist follows the road: any added, changed or removed song updates it
   const songKey = useMemo(() => (sessions ? playlistUris(sessions).join(',') : null), [sessions]);
   useEffect(() => {
