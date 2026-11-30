@@ -14,6 +14,7 @@ import { useToast } from './Toast';
 
 
 const SKY_MODES: [NonNullable<S['sky']>, string][] = [['time', '晚上變成夜空'], ['phone', '跟著手機的深色模式'], ['day', '一直是白天']];
+const FONT_SIZES: [NonNullable<S['fontSize']>, string][] = [['small', '小'], ['normal', '標準'], ['large', '大']];
 const WALKERS: [NonNullable<S['walker']>, string][] = [['girl', '女生'], ['boy', '男生']];
 const SEASONS: [NonNullable<S['season']>, string][] = [['auto', '跟著日子'], ['spring', '春天'], ['summer', '夏天'], ['autumn', '秋天'], ['winter', '冬天']];
 
@@ -130,6 +131,16 @@ export default function Settings({ settings, onClose }: { settings: S; onClose: 
             {SKY_MODES.map(([k, name]) => (
               <button key={k} className="chip" type="button" role="radio" aria-checked={(settings.sky ?? 'time') === k} aria-pressed={(settings.sky ?? 'time') === k}
                 onClick={() => saveSettings({ sky: k })}>{name}</button>
+            ))}
+          </div>
+        </div>
+
+        <div className="group">
+          <h3>字體大小</h3>
+          <div className="chips small" role="radiogroup" aria-label="字體大小">
+            {FONT_SIZES.map(([k, name]) => (
+              <button key={k} className="chip" type="button" role="radio" aria-checked={(settings.fontSize ?? 'normal') === k} aria-pressed={(settings.fontSize ?? 'normal') === k}
+                onClick={() => saveSettings({ fontSize: k })}>{name}</button>
             ))}
           </div>
         </div>

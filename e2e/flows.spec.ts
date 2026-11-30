@@ -278,3 +278,21 @@ test('想帶去說: words from the diary go in the backpack, sealed, and only th
   await page.getByRole('button', { name: '看完了，還給我' }).click();
   await expect(page.locator('section[aria-label="去說說話之前"]')).toBeVisible();
 });
+
+test('字體大小: the text grows, stays after reopening, and the road\'s dates stay put', async ({ page }) => {
+  await recordToday(page);
+  const size = (sel: string) => page.locator(sel).first().evaluate(el => parseFloat(getComputedStyle(el).fontSize));
+  await page.getByRole('button', { name: '全部紀錄' }).click();
+  const before = await size('.book-row b');
+  await page.getByRole('button', { name: '設定' }).click();
+  await page.getByRole('radio', { name: '大' }).click();
+  await expect(page.locator('html')).toHaveAttribute('data-font', 'large');
+  await page.getByRole('button', { name: '返回' }).click();
+  expect(await size('.book-row b')).toBeCloseTo(before * 1.2, 1);
+  // nothing in the sheet is wider than the phone
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-font', 'large');
+  expect(await size('.lbl')).toBe(13);
+});
