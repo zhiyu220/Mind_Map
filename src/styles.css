@@ -733,3 +733,19 @@ html.covered-up body::after { content: ""; position: fixed; inset: 0; z-index: 9
 .keep .keep-why { text-align: center; }
 .keep > .ghost { justify-self: center; }
 .keep-picture { width: 100%; border-radius: 14px; border: 2px solid var(--ink); display: block; }
+
+/* ---------- 貼上整理好的、點一句 ---------- */
+.paste-open { justify-self: start; margin-top: 6px; border: 2px dashed var(--sheet-line); background: transparent; color: var(--sheet-ink); border-radius: 999px; padding: 8px 16px; font-size: calc(15px * var(--fs)); }
+.paste-steps { display: grid; justify-items: start; gap: 8px; }
+.paste-steps details { font-size: calc(13px * var(--fs)); color: var(--sheet-soft); }
+.paste-prompt { white-space: pre-wrap; font: inherit; background: var(--paper); color: #2c3a4b; border: 1.5px solid var(--sheet-line); border-radius: 14px; padding: 10px 12px; margin: 6px 0 0; }
+.offscreen { position: fixed; left: -9999px; top: 0; width: 1px; height: 1px; opacity: 0; }
+.pasted { display: grid; gap: 6px; margin: 0; }
+.pasted div { display: grid; grid-template-columns: 7.5em 1fr; gap: 10px; background: var(--paper); color: #2c3a4b; border: 1.5px solid var(--sheet-line); border-radius: 14px; padding: 8px 12px; }
+.pasted dt { font-size: calc(13px * var(--fs)); color: #7a8491; padding-top: 2px; }
+.pasted dd { margin: 0; font-size: calc(15px * var(--fs)); white-space: pre-wrap; word-break: break-word; }
+.pasted .none dd { color: #9aa0a8; }
+.pick-lines { display: grid; gap: 6px; }
+.pick-lines ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pick-lines button { width: 100%; text-align: left; border: 1.5px solid var(--sheet-line); background: var(--paper); color: #2c3a4b; border-radius: 14px; padding: 9px 12px; font-size: calc(15px * var(--fs)); line-height: 1.55; }
+.pick-lines button[aria-pressed="true"] { border-color: var(--ink); box-shadow: 0 0 0 3px var(--chip-on); }
