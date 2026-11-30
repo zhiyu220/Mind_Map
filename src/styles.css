@@ -727,3 +727,9 @@ html.covered-up body::after { content: ""; position: fixed; inset: 0; z-index: 9
 .pack-item { border-width: 1px; border-color: #ede4d2; }
 .prep .pack-check .toggle, .prep-box { color-scheme: light; }
 :root[data-theme="dark"] .pill.dark { background: #fffaf0; color: #233142; }
+
+/* 把這段路交給自己保管 */
+.keep { max-height: calc(100% - 40px); overflow-y: auto; }
+.keep .keep-why { text-align: center; }
+.keep > .ghost { justify-self: center; }
+.keep-picture { width: 100%; border-radius: 14px; border: 2px solid var(--ink); display: block; }

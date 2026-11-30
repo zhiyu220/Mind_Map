@@ -111,7 +111,7 @@ export default function Landscape({ sessions, notes, nextSession, onOpenSession,
   const sign = (x: number, text: string, w: number, onClick?: () => void, label = text) => {
     const y = groundY(x) + 6;
     return (
-      <g className={onClick ? 'hit' : undefined} onClick={onClick} role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined}
+      <g data-nopic className={onClick ? 'hit' : undefined} onClick={onClick} role={onClick ? 'button' : undefined} tabIndex={onClick ? 0 : undefined}
         onKeyDown={onClick ? e => (e.key === 'Enter' || e.key === ' ') && onClick() : undefined} aria-label={onClick ? `${label}，點一下設定下次諮商` : undefined}>
         <g stroke="var(--ink)" strokeWidth="2.5" strokeLinejoin="round">
           <path d={`M${x} ${y + 30} v-44`} stroke="var(--fence)" strokeWidth="5" />
@@ -136,6 +136,7 @@ export default function Landscape({ sessions, notes, nextSession, onOpenSession,
           </defs>
           <g dangerouslySetInnerHTML={{ __html: land.back }} />
 
+          {/* data-nopic: left out of the picture of the road (postcard.ts), which has no words */}
           {sign(HOUSE_X, '起點', 50)}
           <Jar lights={sessions.reduce((k, s) => k + (s.found?.length ?? 0), 0)} onOpen={onJar} />
           {sign(walkerX + 200, nextSession ? '下次' : '下次？', nextSession ? 50 : 60, onNextSign, nextSession ? `下次 ${short(nextSession)}` : '下次？')}
@@ -152,7 +153,7 @@ export default function Landscape({ sessions, notes, nextSession, onOpenSession,
           })}
 
           {/* today's stretch: a small pen, one tap to write down what you just thought of (no count shown) */}
-          <g className="hit" tabIndex={0} role="button" aria-label={curCount ? '現在這段路上，點一下寫下來，或看看記過的' : '現在這段路上，點一下寫下來'}
+          <g data-nopic className="hit" tabIndex={0} role="button" aria-label={curCount ? '現在這段路上，點一下寫下來，或看看記過的' : '現在這段路上，點一下寫下來'}
             onClick={tap({ kind: 'road', after: current, x: rx })} onKeyDown={keys({ kind: 'road', after: current, x: rx })}>
             <circle cx={rx} cy={ry} r="30" fill="transparent" />
             <circle className="dot" cx={rx} cy={ry} r="13" fill="var(--paper)" fillOpacity=".75" stroke="var(--ink)" strokeWidth="2.5" strokeDasharray="5 5" />
