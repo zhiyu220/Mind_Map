@@ -218,8 +218,11 @@ test('the mood wheel: a word from a family, one of your own, and the same as las
   await page.getByRole('button', { name: '收起來' }).click();
   await page.getByRole('button', { name: '記下來' }).click();
   await expect(page.locator('.toast')).toContainText('記下來了');
-  await expect(page.locator('.day .chips.static')).toContainText('擔心');
-  await expect(page.locator('.day .chips.static')).toContainText('搬家好累');
+  await expect(page.locator('.dr-moods')).toContainText('擔心');
+  await expect(page.locator('.dr-moods')).toContainText('搬家好累');
+  // one day opens as its own page, with its moods
+  await page.locator('.diary-row').first().click();
+  await expect(page.locator('.diary-page .chips.static')).toContainText('搬家好累');
 });
 
 /** Selects some of the words shown on a page, as a finger would. */
@@ -246,12 +249,14 @@ test('想帶去說: words from the diary go in the backpack, sealed, and only th
   await page.getByRole('button', { name: '收起來' }).click();
   await page.getByRole('button', { name: '記下來' }).click();
   await expect(page.locator('.toast')).toContainText('記下來了');
-
+  // the diary lists the days; the words can be picked on the day's own page
+  await page.locator('.diary-row', { hasText: '開會時先道歉了' }).click();
   await selectWords(page, '是一直在想別人會不會不高興。');
   await page.getByRole('button', { name: '放進背包' }).click();
   await expect(page.locator('.toast')).toContainText('放進背包了，放在「沉沉的」');
 
-  await page.getByRole('button', { name: '想帶去說的背包 ›' }).click();
+  await page.getByRole('button', { name: '回到這段路上' }).click();
+  await page.getByRole('button', { name: '想帶去說的背包' }).click();
   await expect(page.locator('.pack-group', { hasText: '沉沉的' })).toContainText('是一直在想別人會不會不高興。');
   await page.getByRole('button', { name: '＋ 自己寫一句' }).click();
   await page.locator('#pack-text').fill('媽媽那通電話');

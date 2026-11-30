@@ -35,18 +35,35 @@ const PARTS = [
   ['text', '其他想寫的']
 ] as const;
 
-/** The dashed dot: the days between two sessions, one diary page a day. */
+/** The first words of a day's page, for the list. */
+const preview = (n: RoadNote) => PARTS.map(([k]) => n[k]?.trim()).find(Boolean) ?? (n.weather ? `只記了天氣：${WEATHER_NAME[n.weather]}` : '');
+
+/**
+ * The dashed dot: the days between two sessions, one diary page a day. It reads like a diary:
+ * a list of days strung on a dashed line, newest first; one day opens as its own page.
+ */
 export default function RoadSheet({ title, after, notes, writable, quick, write, practices, onPlay, onPack, onClose }: Props) {
   const say = useToast();
   const body = useRef<HTMLDivElement>(null);
-  const [confirm, setConfirm] = useState<string | null>(null);
+  const [confirm, setConfirm] = useState(false);
+  const [menu, setMenu] = useState(false);
   // the page open for writing: a day (today, or one being changed), or none while just looking
   const [open, setOpen] = useState<{ date: string; fixed: boolean; focus: boolean } | null>(
     quick || write ? { date: todayKey(), fixed: false, focus: !!quick } : null
   );
-  // oldest first, so the newest day is at the bottom
-  const days = [...notes].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+  // the day being read, by its date
+  const [reading, setReading] = useState<string | null>(null);
+  // newest first, like turning back through a diary
+  const days = [...notes].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
   const today = days.find(n => n.date === todayKey());
+  const at = reading ? days.findIndex(n => n.date === reading) : -1;
+  const page = at >= 0 ? days[at] : undefined;
+
+  useEffect(() => {
+    body.current?.scrollTo?.(0, 0);
+    setMenu(false);
+    setConfirm(false);
+  }, [reading]);
 
   const saved = (landed: string | null, date: string) => {
     // written for today from 記下今天: back to the road, with no count and no comfort, just a quiet end
@@ -58,54 +75,94 @@ export default function RoadSheet({ title, after, notes, writable, quick, write,
     setOpen(write ? { date: todayKey(), fixed: false, focus: false } : null);
   };
 
-  const page = (n: RoadNote) =>
-    open?.fixed && open.date === n.date ? (
-      <DayEditor key={n.id} date={n.date} fixed focus={false} onSaved={saved} onCancel={() => setOpen(null)} />
-    ) : (
-      <article className="day" key={n.id}>
-        <header>
-          {n.weather ? <WeatherIcon w={n.weather} className="w" /> : <svg className="w" aria-hidden="true" />}
-          <span className="day-date">{short(n.date)} {weekday(n.date)}</span>
-        </header>
-        {n.moods && n.moods.length > 0 && <div className="chips static">{n.moods.map(m => <span key={m} className="chip">{m}</span>)}</div>}
-        {PARTS.filter(([k]) => n[k]?.trim()).map(([k, label], _i, shown) => (
-          <div key={k}>
-            {/* a page from before the diary had parts is just its words */}
-            {!(k === 'text' && shown.length === 1) && <div className="label">{label}</div>}
-            <p className="notes" {...packable('diary', n.date, k, n.moods)}>{n[k]}</p>
-          </div>
-        ))}
-        {!n.happened?.trim() && !n.felt?.trim() && !n.text.trim() && n.weather && <p className="tiny">只記了天氣：{WEATHER_NAME[n.weather]}</p>}
-        {n.song && <SongChip song={n.song} onPlay={() => onPlay(n.song!)} />}
-        {confirm === n.id ? (
-          <div className="confirm">
-            要刪掉 {short(n.date)} 這一篇嗎？
-            <button type="button" onClick={() => deleteNote(n.id)}>刪掉</button>
-            <button type="button" onClick={() => setConfirm(null)}>不要</button>
-          </div>
-        ) : (
-          <div className="row-links">
-            <button className="linkish small" type="button" onClick={() => setOpen({ date: n.date, fixed: true, focus: false })}>修改</button>
-            <button className="linkish small" type="button" onClick={() => setConfirm(n.id)}>刪除</button>
-          </div>
-        )}
-      </article>
+  const remove = async (n: RoadNote) => {
+    await deleteNote(n.id);
+    setReading(null);
+  };
+
+  const packButton = onPack && (
+    <button className="round-btn" type="button" aria-label="想帶去說的背包" onClick={onPack}>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9h12v10a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2z" /><path d="M9 9V7a3 3 0 0 1 6 0v2" /></svg>
+    </button>
+  );
+
+  // one day, as its own page
+  if (page) {
+    const older = days[at + 1];
+    const newer = days[at - 1];
+    const editing = open?.fixed && open.date === page.date;
+    const shown = PARTS.filter(([k]) => page[k]?.trim());
+    return (
+      <section className="sheet" role="dialog" aria-label="路上">
+        <div className="sheet-head">
+          <button className="round-btn" type="button" aria-label="回到這段路上" onClick={() => { setReading(null); setOpen(null); }}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
+          </button>
+          {!editing && (
+            <div className="menu-wrap">
+              <button className="round-btn" type="button" aria-label="更多" aria-expanded={menu} onClick={() => setMenu(m => !m)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="18" cy="12" r="1.2" /></svg>
+              </button>
+              {menu && (
+                <div className="menu" role="menu">
+                  <button type="button" role="menuitem" onClick={() => { setMenu(false); setOpen({ date: page.date, fixed: true, focus: false }); }}>修改</button>
+                  <button type="button" role="menuitem" onClick={() => { setMenu(false); setConfirm(true); }}>刪除</button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+        <div className="sheet-body" ref={body}>
+          <PackPicker root={body} />
+          {editing ? (
+            <DayEditor key={page.id} date={page.date} fixed focus={false} onSaved={saved} onCancel={() => setOpen(null)} />
+          ) : (
+            <article className="diary-page">
+              <header>
+                <span className="dp-day">{Number(page.date.slice(8))}</span>
+                <span className="dp-when"><span>{Number(page.date.slice(5, 7))}月</span><span>{weekday(page.date)}</span></span>
+                {page.weather && <WeatherIcon w={page.weather} className="dp-w" />}
+              </header>
+              {page.moods && page.moods.length > 0 && <div className="chips static">{page.moods.map(m => <span key={m} className="chip">{m}</span>)}</div>}
+              {(shown.length > 0 || page.song) && <hr />}
+              {shown.map(([k, label]) => (
+                <div className="dp-part" key={k}>
+                  {/* a page from before the diary had parts is just its words */}
+                  {!(k === 'text' && shown.length === 1) && <div className="label">{label}</div>}
+                  <p className="notes" {...packable('diary', page.date, k, page.moods)}>{page[k]}</p>
+                </div>
+              ))}
+              {!shown.length && page.weather && <p className="tiny">只記了天氣：{WEATHER_NAME[page.weather]}</p>}
+              {page.song && <SongChip song={page.song} onPlay={() => onPlay(page.song!)} />}
+              {confirm && (
+                <div className="confirm">
+                  要刪掉 {short(page.date)} 這一篇嗎？
+                  <button type="button" onClick={() => remove(page)}>刪掉</button>
+                  <button type="button" onClick={() => setConfirm(false)}>不要</button>
+                </div>
+              )}
+            </article>
+          )}
+          {!editing && (
+            <nav className="dp-turn" aria-label="翻頁">
+              {older ? <button className="ghost" type="button" onClick={() => setReading(older.date)}>‹ {short(older.date)}</button> : <span />}
+              {newer ? <button className="ghost" type="button" onClick={() => setReading(newer.date)}>{short(newer.date)} ›</button> : <span />}
+            </nav>
+          )}
+        </div>
+      </section>
     );
+  }
 
   return (
     <section className="sheet" role="dialog" aria-label="路上">
       <div className="sheet-head">
         <button className="ghost" type="button" onClick={onClose}>關閉</button>
-        {onPack && <button className="ghost" type="button" onClick={onPack}>想帶去說的背包 ›</button>}
+        {packButton}
       </div>
       <div className="sheet-body" ref={body}>
         <PackPicker root={body} />
         <h2 className="q">{title}</h2>
-        {writable && !open && (
-          <button className="pill sm write-one" type="button" onClick={() => setOpen({ date: todayKey(), fixed: false, focus: true })}>
-            {today ? '繼續寫今天' : '寫今天'}
-          </button>
-        )}
         {writable && open && !open.fixed && (
           <>
             <p className="sub">一天一篇，兩次諮商之間的日記。每一格都可以空著。以前的日子也能補寫，選那天的日期，就會放到那段路上。</p>
@@ -113,9 +170,34 @@ export default function RoadSheet({ title, after, notes, writable, quick, write,
           </>
         )}
         {writable && <Practices practices={practices} />}
-        {days.length > 0 && <div className="days">{days.map(page)}</div>}
+        {days.length > 0 && (
+          <ol className="diary-list">
+            {days.map(n => (
+              <li key={n.id}>
+                <button type="button" className="diary-row" onClick={() => { setOpen(null); setReading(n.date); }}>
+                  <span className="dr-side">
+                    <i className={n.weather ? `dr-dot w-${n.weather}` : 'dr-dot'} aria-hidden="true" />
+                    <span className="dr-date">{short(n.date)}</span>
+                  </span>
+                  <span className="dr-card">
+                    <span className="dr-text">{preview(n)}</span>
+                    {n.moods && n.moods.length > 0 && <span className="dr-moods">{n.moods.join('、')}</span>}
+                    <span className="sr-only">{long(n.date)}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ol>
+        )}
         {!days.length && <p className="sub">這段路上還沒有寫東西。</p>}
+        {writable && !open && <div className="write-space" aria-hidden="true" />}
       </div>
+      {writable && !open && (
+        <button className="pill write-float" type="button" onClick={() => setOpen({ date: todayKey(), fixed: false, focus: true })}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>
+          {today ? '繼續寫今天' : '寫今天'}
+        </button>
+      )}
     </section>
   );
 }
