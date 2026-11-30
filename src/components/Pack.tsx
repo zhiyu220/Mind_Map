@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState, type RefObject } from 'react';
-import type { PackItem, RoadNote, Session } from '../types';
+import type { PackItem, RoadNote, Session, Weather } from '../types';
 import { MOOD_FAMILIES } from '../lib/moods';
 import { short, todayKey } from '../lib/dates';
 import { addToPack, deleteFromPack, movePack } from '../lib/store';
 import { useToast } from './Toast';
-import { WeatherIcon } from './Weather';
 
 /** The dot by each mood family's name in the backpack, heavy to light. */
 const FAMILY_COLOR: Record<string, string> = {
@@ -18,6 +17,23 @@ export const GROUPS = [
   { id: undefined, name: '還沒分的', color: 'transparent' }
 ];
 export const groupName = (id?: string) => GROUPS.find(g => g.id === id)?.name ?? '還沒分的';
+
+/** The little backpack at the top of 去說說話之前 and the backpack itself. */
+export const PackIcon = () => (
+  <svg className="pack-icon" viewBox="0 0 48 48" aria-hidden="true">
+    <circle cx="24" cy="24" r="24" fill="#fdeec8" />
+    <path d="M15 19h18v14a3 3 0 0 1-3 3H18a3 3 0 0 1-3-3z" fill="#fffaf0" stroke="#a5743f" strokeWidth="1.6" strokeLinejoin="round" />
+    <path d="M19 19v-2a5 5 0 0 1 10 0v2" fill="none" stroke="#a5743f" strokeWidth="1.6" />
+    <path d="M15 25h18" stroke="#a5743f" strokeWidth="1.4" />
+  </svg>
+);
+
+/** A day's weather as a small round dot, in a row: quieter than the drawn icons. */
+export const WeatherDots = ({ days, className = '' }: { days: { key: string; w: Weather; title?: string }[]; className?: string }) => (
+  <span className={`wdots ${className}`} aria-hidden="true">
+    {days.map(d => <i key={d.key} className={`dr-dot w-${d.w}`} title={d.title} />)}
+  </span>
+);
 
 const PART_NAME = { happened: '今天發生了什麼', felt: '心裡的感覺', text: '其他想寫的' } as const;
 
@@ -143,9 +159,13 @@ export function PackSheet({ items, todayMoods, onClose }: { items: PackItem[]; t
     <section className="sheet" role="dialog" aria-label="想帶去說">
       <div className="sheet-head">
         <button className="ghost" type="button" onClick={onClose}>關閉</button>
+        {items.length > 0 && <span className="tiny">背包裡 {items.length} 句</span>}
       </div>
       <div className="sheet-body pack">
-        <h2 className="q">想帶去說</h2>
+        <div className="pack-hero">
+          <PackIcon />
+          <h2 className="q">想帶去說</h2>
+        </div>
         <p className="sub">在日記裡選一段字，就能放進來。也可以直接寫。</p>
         {items.length > 0 && (
           <div className="seg" role="radiogroup" aria-label="怎麼排">
@@ -198,9 +218,7 @@ export function ShowSheet({ lines, last, road, onClose }: { lines: string[]; las
           <h2 className="q" style={{ marginTop: 4 }}>這次想說的</h2>
         </div>
         {weathers.length > 0 && (
-          <div className="show-weather" aria-hidden="true">
-            {weathers.map(n => <WeatherIcon key={n.id} w={n.weather!} />)}
-          </div>
+          <WeatherDots className="show-weather" days={weathers.map(n => ({ key: n.id, w: n.weather! }))} />
         )}
         <ol className="show-list">
           {lines.map((t, i) => (
@@ -212,7 +230,7 @@ export function ShowSheet({ lines, last, road, onClose }: { lines: string[]; las
         </ol>
       </div>
       <div className="sheet-foot center">
-        <button className="pill" type="button" onClick={onClose}>看完了，還給我</button>
+        <button className="pill soft" type="button" onClick={onClose}>看完了，還給我</button>
       </div>
     </section>
   );

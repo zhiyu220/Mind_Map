@@ -692,3 +692,38 @@ html.covered-up body::after { content: ""; position: fixed; inset: 0; z-index: 9
 .diary-page .chips.static .chip { border: 0; background: #ede3cf; color: #5a4a30; font-size: 13px; padding: 4px 12px; }
 .dp-part { display: grid; gap: 4px; }
 .dp-turn { display: flex; justify-content: space-between; }
+
+/* 去說說話之前、背包、拿給諮商師看: the softer look (cards with thin lines, weather as dots) */
+.pack-hero { display: flex; align-items: center; gap: 14px; }
+.pack-hero .q { margin: 0; font-size: calc(25px * var(--fs)); }
+.pack-hero .sub { margin: 4px 0 0; font-size: calc(13px * var(--fs)); }
+.pack-icon { width: 48px; height: 48px; flex: none; }
+.sheet-body.prep { gap: 20px; }
+.prep-sec { display: grid; gap: 8px; }
+.prep-sec-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 0 4px; font-size: calc(14px * var(--fs)); font-weight: 500; color: var(--sheet-ink); }
+.prep-sec-head .linkish { color: #8a6a45; text-decoration: none; font-weight: 400; }
+.prep .pack-check { gap: 8px; }
+.prep .pack-check .toggle { background: var(--paper); color: #2c3a4b; border: 1px solid #ede4d2; border-radius: 16px; padding: 14px 16px; }
+.prep .pack-check .toggle small { color: #6d7783; margin-top: 4px; }
+.prep .pack-check .toggle input { width: 20px; height: 20px; accent-color: #2f3a4a; }
+.prep-box { background: var(--paper); color: #2c3a4b; border: 1px solid #ede4d2; border-radius: 16px; }
+.prep-box .label, .prep-box .tiny { color: #6d7783; }
+.prep-box .linkish { color: #6d7783; }
+:root[data-theme="dark"] .prep-box { background: var(--paper); }
+.wdots { display: inline-flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wdots .dr-dot { border-color: #fff; box-shadow: 0 0 0 1px rgba(74, 85, 102, .25); }
+.prep-dots { display: flex; flex-wrap: wrap; gap: 12px 14px; padding: 14px 16px; border-radius: 16px; background: #f5eedf; }
+.prep-dots > span { display: grid; justify-items: center; gap: 6px; }
+.prep-dots .dr-dot { width: 22px; height: 22px; border-width: 2px; }
+.prep-dots small { font-size: calc(11px * var(--fs)); color: #6d5a3d; font-variant-numeric: tabular-nums; }
+.prep-dots .first small { font-weight: 700; }
+.pill.dark { display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; max-width: 420px; background: #2f3a4a; color: #fffaf0; border: 0; box-shadow: none; padding: 15px 24px; font-size: calc(17px * var(--fs)); letter-spacing: .04em; }
+.pill.dark:active { transform: translateY(1px); box-shadow: none; }
+.pill.dark svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sheet.show { background: #fffdf8; }
+.show-weather .dr-dot { width: 18px; height: 18px; border-width: 2px; }
+.pill.soft { border: 1px solid #ddd1b9; background: #fbf6ec; box-shadow: none; font-size: calc(16px * var(--fs)); padding: 13px 28px; }
+.pill.soft:active { transform: translateY(1px); box-shadow: none; }
+.pack-item { border-width: 1px; border-color: #ede4d2; }
+.prep .pack-check .toggle, .prep-box { color-scheme: light; }
+:root[data-theme="dark"] .pill.dark { background: #fffaf0; color: #233142; }
