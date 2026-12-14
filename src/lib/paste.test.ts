@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parsePasted, pastePrompt, pastedNothing, sentencesOf, weatherOf } from './paste';
+import { dayPastePrompt, parseDayPasted, parsePasted, pastePrompt, pastedNothing, sentencesOf, weatherOf } from './paste';
 
 describe('parsePasted', () => {
   it('reads back the shape the prompt asks for', () => {
@@ -84,5 +84,40 @@ describe('sentencesOf', () => {
   });
   it('drops headings and bits too short to be a sentence', () => {
     expect(sentencesOf('【筆記】先照顧自己\n嗯\n談了什麼：家庭')).toEqual(['先照顧自己', '家庭']);
+  });
+});
+
+describe('parseDayPasted', () => {
+  it('reads back the shape of a diary page, with 感覺 as the feeling and not the moods', () => {
+    const p = parseDayPasted(`好的，幫你整理成今天的日記：
+**天氣：** 下雨
+【心情】疲累、有點焦慮、五味雜陳
+【今天發生了什麼】
+早上跟媽媽吵架。
+下午還是去上班了。
+感覺：很委屈，但也有點鬆一口氣。
+【其他想寫的】無
+希望對你有幫助！`);
+    expect(p.weather).toBe('rain');
+    expect(p.moods).toEqual(['疲累', '焦慮']);
+    expect(p.otherMoods).toEqual(['五味雜陳']);
+    expect(p.happened).toBe('早上跟媽媽吵架。\n下午還是去上班了。');
+    expect(p.felt).toBe('很委屈，但也有點鬆一口氣。');
+    expect(p.text).toBeUndefined();
+  });
+
+  it('keeps text with no heading, or an unknown one, in 其他想寫的', () => {
+    const p = parseDayPasted('今天很累\n【練習】睡前深呼吸\n【其他想寫的】想早點睡');
+    expect(p.text).toBe('想早點睡\n\n今天很累\n練習：睡前深呼吸');
+    expect(p.weather).toBeUndefined();
+    expect(pastedNothing(p)).toBe(false);
+    expect(pastedNothing(parseDayPasted('  \n'))).toBe(true);
+  });
+
+  it('asks for the headings it reads', () => {
+    const prompt = dayPastePrompt();
+    for (const h of ['【天氣】', '【心情】', '【今天發生了什麼】', '【心裡的感覺】', '【其他想寫的】']) expect(prompt).toContain(h);
+    const p = parseDayPasted(prompt);
+    expect(p.happened).toBeTruthy();
   });
 });

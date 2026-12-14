@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import type { PackItem, Practice, RoadNote, Session } from '../types';
-import { chooseLeave, choosePack, leaveChosen } from '../lib/store';
+import { chooseLeave, choosePack, leaveChosen, packByHand, packByTime } from '../lib/store';
 import { fromLine, PackIcon, WeatherDots } from './Pack';
 import { WEATHER_NAME } from '../types';
 import { firstLine } from './Book';
@@ -17,6 +17,8 @@ interface Props {
   nextSession?: string;
   /** what's in the backpack now */
   pack: PackItem[];
+  /** the backpack is arranged by hand (自己排): list it in that order */
+  byHand?: boolean;
   onOpenRoad: () => void;
   onOpenPack: () => void;
   /** 拿給諮商師看, with the ticked sentences */
@@ -25,7 +27,7 @@ interface Props {
 }
 
 /** 去說說話之前: a look back at this stretch of road, so you know what you'd like to say. */
-export default function Prep({ sessions, road, practices, today, nextSession, pack, onOpenRoad, onOpenPack, onShow, onClose }: Props) {
+export default function Prep({ sessions, road, practices, today, nextSession, pack, byHand, onOpenRoad, onOpenPack, onShow, onClose }: Props) {
   const last = sessions[sessions.length - 1];
   const quoted = [...sessions].reverse().find(s => s.quote.trim());
   const notes = [...road].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
@@ -40,7 +42,7 @@ export default function Prep({ sessions, road, practices, today, nextSession, pa
   const tick = (id: string, on: boolean) => setTicks(t => ({ ...t, [id]: on }));
   const savedLeave = useLiveQuery(leaveChosen, []);
   const leaveOn = !!leave && (ticks.leave ?? savedLeave === last?.id);
-  const items = [...pack].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+  const items = byHand ? packByHand(pack) : packByTime(pack);
   const isOn = (p: PackItem) => ticks[p.id] ?? !!p.chosen;
   const chosen = [...(leaveOn ? [leave!] : []), ...items.filter(isOn).map(p => p.text)];
 

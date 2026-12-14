@@ -263,6 +263,12 @@ test('想帶去說: words from the diary go in the backpack, sealed, and only th
   await page.getByRole('button', { name: '放進去' }).click();
   await page.getByRole('radio', { name: '依時間' }).click();
   await expect(page.locator('.pack-item')).toHaveCount(2);
+  // 自己排: move the newer one up
+  await page.getByRole('radio', { name: '自己排' }).click();
+  await expect(page.locator('.pack-item').first()).toContainText('是一直在想別人會不會不高興');
+  await page.locator('.pack-item', { hasText: '媽媽那通電話' }).getByRole('button', { name: '往上移' }).click();
+  await expect(page.locator('.pack-item').first()).toContainText('媽媽那通電話');
+  await expect(page.locator('.pack-item').first().getByRole('button', { name: '往上移' })).toBeDisabled();
   await page.getByRole('button', { name: '關閉' }).click();
   await page.getByRole('button', { name: '關閉' }).click();
 
@@ -275,6 +281,8 @@ test('想帶去說: words from the diary go in the backpack, sealed, and only th
   await page.locator('#next-session').fill(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
   await page.getByRole('button', { name: '好' }).click();
   await page.getByRole('button', { name: /明天要去說說話了/ }).click();
+  // listed in the order arranged by hand
+  await expect(page.locator('.pack-check li').first()).toContainText('媽媽那通電話');
   await page.getByRole('checkbox', { name: /媽媽那通電話/ }).check();
   await page.getByRole('button', { name: '拿給諮商師看（1 則）' }).click();
   const shown = page.locator('section[aria-label="這次想說的"]');
@@ -379,4 +387,31 @@ test('貼上整理好的: a tidied-up paste is sorted into the pages, sealed, an
   await page.getByRole('button', { name: '存起來' }).or(page.getByRole('button', { name: '先存起來' })).click();
   await expect(page.locator('section[aria-label="記錄今天的諮商"]')).toHaveCount(0);
   expect(await onDisk(page)).not.toContain('照顧自己');
+});
+
+test('貼上整理好的 on the road: a tidied-up day is sorted into the diary page, what was typed stays, and it is sealed', async ({ page }) => {
+  await setPin(page, '135790');
+  await page.locator('[aria-label^="現在這段路上"]').click();
+  await page.getByRole('button', { name: '寫今天' }).click();
+  // the page opens in the text box; stepping out of it brings back the rest of the page
+  await page.locator('#road-text').blur();
+  await page.locator('#day-text').fill('先寫的一句。');
+  await page.locator('#day-text').blur();
+  await page.getByRole('button', { name: /貼上來/ }).click();
+  await page.locator('#paste').fill('好的，幫你整理成這樣：\n【天氣】有點雲\n【心情】焦慮、五味雜陳\n【今天發生了什麼】\n開會時被主管點名。\n【心裡的感覺】一直在想別人會不會不高興。\n【其他想寫的】晚上有去散步。');
+  await page.getByRole('button', { name: '分好格' }).click();
+  await expect(page.locator('.pasted')).toContainText('有點雲');
+  await expect(page.locator('.pasted')).toContainText('開會時被主管點名。');
+  await expect(page.getByText('「五味雜陳」心情輪裡沒有')).toBeVisible();
+  await page.getByRole('button', { name: '照這樣填進去' }).click();
+
+  // back on the page being written, filled in, with what was typed before still there
+  await expect(page.locator('#road-text')).toHaveValue('開會時被主管點名。');
+  await expect(page.locator('#day-felt')).toHaveValue('一直在想別人會不會不高興。');
+  await expect(page.locator('#day-text')).toHaveValue('先寫的一句。\n\n晚上有去散步。');
+  await expect(page.locator('.compose .chips .chip.picked')).toHaveText(['焦慮']);
+  await page.getByRole('button', { name: '記下來' }).click();
+  await expect(page.locator('.toast')).toContainText('記下來了');
+  await expect(page.locator('.dr-dot.w-partly')).toHaveCount(1);
+  expect(await onDisk(page)).not.toContain('主管');
 });

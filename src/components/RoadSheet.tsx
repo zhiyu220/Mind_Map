@@ -10,6 +10,11 @@ import SongPicker, { SongChip } from './SongPicker';
 import Practices from './Practices';
 import MoodPicker from './MoodPicker';
 import { PackPicker, packable } from './Pack';
+import PasteIn from './PasteIn';
+import type { DayPasted } from '../lib/paste';
+
+/** Fills the open page with what was pasted. */
+type Fill = (p: DayPasted) => void;
 
 interface Props {
   title: string;
@@ -53,6 +58,13 @@ export default function RoadSheet({ title, after, notes, writable, quick, write,
   );
   // the day being read, by its date
   const [reading, setReading] = useState<string | null>(null);
+  // 貼上整理好的: the page being written stays open underneath (hidden), so nothing typed is lost
+  const [pasting, setPasting] = useState<{ fill: Fill } | null>(null);
+  const paste = (fill: Fill) => setPasting({ fill });
+  const pasteIn = pasting && (
+    <PasteIn kind="day" onApply={p => { pasting.fill(p); setPasting(null); }} onCancel={() => setPasting(null)} />
+  );
+  const hide = pasting ? { display: 'none' } : undefined;
   // newest first, like turning back through a diary
   const days = [...notes].sort((a, b) => b.date.localeCompare(a.date) || b.createdAt - a.createdAt);
   const today = days.find(n => n.date === todayKey());
@@ -95,10 +107,10 @@ export default function RoadSheet({ title, after, notes, writable, quick, write,
     return (
       <section className="sheet" role="dialog" aria-label="路上">
         <div className="sheet-head">
-          <button className="round-btn" type="button" aria-label="回到這段路上" onClick={() => { setReading(null); setOpen(null); }}>
+          <button className="round-btn" type="button" aria-label="回到這段路上" onClick={() => { setReading(null); setOpen(null); setPasting(null); }}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 6l-6 6 6 6" /></svg>
           </button>
-          {!editing && (
+          {!editing && !pasting && (
             <div className="menu-wrap">
               <button className="round-btn" type="button" aria-label="更多" aria-expanded={menu} onClick={() => setMenu(m => !m)}>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="12" r="1.2" /><circle cx="12" cy="12" r="1.2" /><circle cx="18" cy="12" r="1.2" /></svg>
@@ -112,10 +124,10 @@ export default function RoadSheet({ title, after, notes, writable, quick, write,
             </div>
           )}
         </div>
-        <div className="sheet-body" ref={body}>
+        <div className="sheet-body" ref={body} style={hide}>
           <PackPicker root={body} />
           {editing ? (
-            <DayEditor key={page.id} date={page.date} fixed focus={false} onSaved={saved} onCancel={() => setOpen(null)} />
+            <DayEditor key={page.id} date={page.date} fixed focus={false} onSaved={saved} onCancel={() => setOpen(null)} onPaste={paste} />
           ) : (
             <article className="diary-page">
               <header>
@@ -150,6 +162,7 @@ export default function RoadSheet({ title, after, notes, writable, quick, write,
             </nav>
           )}
         </div>
+        {pasteIn}
       </section>
     );
   }
@@ -158,15 +171,15 @@ export default function RoadSheet({ title, after, notes, writable, quick, write,
     <section className="sheet" role="dialog" aria-label="路上">
       <div className="sheet-head">
         <button className="ghost" type="button" onClick={onClose}>關閉</button>
-        {packButton}
+        {!pasting && packButton}
       </div>
-      <div className="sheet-body" ref={body}>
+      <div className="sheet-body" ref={body} style={hide}>
         <PackPicker root={body} />
         <h2 className="q">{title}</h2>
         {writable && open && !open.fixed && (
           <>
             <p className="sub">一天一篇，兩次諮商之間的日記。每一格都可以空著。以前的日子也能補寫，選那天的日期，就會放到那段路上。</p>
-            <DayEditor date={open.date} focus={open.focus} onSaved={saved} onCancel={quick || write ? undefined : () => setOpen(null)} />
+            <DayEditor date={open.date} focus={open.focus} onSaved={saved} onCancel={quick || write ? undefined : () => setOpen(null)} onPaste={paste} />
           </>
         )}
         {writable && <Practices practices={practices} />}
@@ -192,7 +205,8 @@ export default function RoadSheet({ title, after, notes, writable, quick, write,
         {!days.length && <p className="sub">這段路上還沒有寫東西。</p>}
         {writable && !open && <div className="write-space" aria-hidden="true" />}
       </div>
-      {writable && !open && (
+      {pasteIn}
+      {writable && !open && !pasting && (
         <button className="pill write-float" type="button" onClick={() => setOpen({ date: todayKey(), fixed: false, focus: true })}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16z" /></svg>
           {today ? '繼續寫今天' : '寫今天'}
@@ -206,7 +220,7 @@ export default function RoadSheet({ title, after, notes, writable, quick, write,
  * A day's page: weather, moods, the three parts and a song. Picking another date opens that day's page
  * (written before, it's there to go on with). fixed: changing a page already on the list, its date stays.
  */
-function DayEditor({ date: start, fixed, focus, onSaved, onCancel }: { date: string; fixed?: boolean; focus: boolean; onSaved: (landed: string | null, date: string) => void; onCancel?: () => void }) {
+function DayEditor({ date: start, fixed, focus, onSaved, onCancel, onPaste }: { date: string; fixed?: boolean; focus: boolean; onSaved: (landed: string | null, date: string) => void; onCancel?: () => void; onPaste?: (fill: Fill) => void }) {
   const say = useToast();
   const [date, setDate] = useState(start);
   const [d, setD] = useState<Partial<DayFields>>({});
@@ -225,6 +239,26 @@ function DayEditor({ date: start, fixed, focus, onSaved, onCancel }: { date: str
     return () => void (on = false);
   }, [date]);
 
+  // 貼上整理好的: what was pasted fills the page; what was already written stays
+  const fill: Fill = p => {
+    const add = (had: string | undefined, more: string | undefined) => {
+      const a = had?.trim() ?? '';
+      if (!more || a.includes(more)) return had;
+      return a ? `${a}\n\n${more}` : more;
+    };
+    setD(cur => {
+      const moods = [...new Set([...(cur.moods ?? []), ...p.moods])];
+      return {
+        ...cur,
+        weather: p.weather ?? cur.weather,
+        moods: moods.length ? moods : undefined,
+        happened: add(cur.happened, p.happened),
+        felt: add(cur.felt, p.felt),
+        text: add(cur.text, p.text)
+      };
+    });
+  };
+
   const save = async () => {
     const page = { ...d, text: d.text?.trim() ?? '', happened: d.happened?.trim() || undefined, felt: d.felt?.trim() || undefined };
     if (!page.text && !page.happened && !page.felt && !page.weather && !page.moods?.length && !page.song) return say('寫一點、點一個天氣，或選一個心情');
@@ -242,6 +276,8 @@ function DayEditor({ date: start, fixed, focus, onSaved, onCancel }: { date: str
       ) : (
         <div className="label">{long(date)}</div>
       )}
+      {/* already told a chat app about the day: paste what it tidied up, and it's sorted into the parts */}
+      {onPaste && <button className="paste-open" type="button" disabled={!ready} onClick={() => onPaste(fill)}>有整理好的？貼上來，自動分好格</button>}
       <div className="label">天氣</div>
       <WeatherPicker small value={d.weather ?? null} onChange={w => set({ weather: w ?? undefined })} />
       <div className="label">心情</div>
