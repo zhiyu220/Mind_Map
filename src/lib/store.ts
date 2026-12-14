@@ -151,6 +151,23 @@ export const movePack = (id: string, group: string | undefined) => db.pack.updat
 export const choosePack = (id: string, chosen: boolean) => db.pack.update(id, { chosen: chosen || undefined, updatedAt: Date.now() });
 export const deleteFromPack = (id: string) => db.pack.delete(id);
 
+/** In the order they went in: by the day they were written, then when they were put in. */
+export const packByTime = (items: PackItem[]) => [...items].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+/** Arranged by hand: the ones given a place first, then the rest (new ones) in the order they went in. */
+export const packByHand = (items: PackItem[]) =>
+  packByTime(items).sort((a, b) => (a.order ?? Infinity) - (b.order ?? Infinity));
+/** Moves a sentence one place up (-1) or down (1) in the hand-arranged backpack, and numbers them all again. */
+export async function shiftPack(items: PackItem[], id: string, by: -1 | 1) {
+  const list = packByHand(items);
+  const i = list.findIndex(p => p.id === id);
+  const j = i + by;
+  if (i < 0 || j < 0 || j >= list.length) return;
+  [list[i], list[j]] = [list[j], list[i]];
+  await db.transaction('rw', db.pack, async () => {
+    for (const [n, p] of list.entries()) if (p.order !== n) await db.pack.update(p.id, { order: n });
+  });
+}
+
 /** What's still in the backpack: not yet brought to a session. */
 export const packNow = async () => (await db.pack.toArray()).filter(p => !p.brought);
 

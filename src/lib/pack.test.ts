@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { db } from '../db';
-import { addSession, addToPack, chooseLeave, choosePack, dayFamily, leaveChosen, movePack, packNow } from './store';
+import { addSession, addToPack, chooseLeave, choosePack, dayFamily, leaveChosen, movePack, packByHand, packNow, shiftPack } from './store';
 import { todayKey } from './dates';
 import { makeBackup, openBackup, readBackup, restoreBackup } from './backup';
 
@@ -26,6 +26,32 @@ describe('想帶去說, the backpack', () => {
     expect(b.group).toBe('lamp');
     await movePack(a.id, '刺刺的');
     expect((await db.pack.get(a.id))?.group).toBe('刺刺的');
+  });
+
+  it('can be arranged by hand; new ones go at the end, and the order goes into a backup', async () => {
+    const a = await addToPack({ text: '一', from: 'own', date: '2026-11-01' });
+    const b = await addToPack({ text: '二', from: 'own', date: '2026-11-02' });
+    const c = await addToPack({ text: '三', from: 'own', date: '2026-11-03' });
+    const texts = async () => packByHand(await packNow()).map(p => p.text);
+    expect(await texts()).toEqual(['一', '二', '三']);
+    await shiftPack(await packNow(), c.id, -1);
+    await shiftPack(await packNow(), c.id, -1);
+    expect(await texts()).toEqual(['三', '一', '二']);
+    // the first can't go higher, the last can't go lower
+    await shiftPack(await packNow(), c.id, -1);
+    await shiftPack(await packNow(), b.id, 1);
+    expect(await texts()).toEqual(['三', '一', '二']);
+    // written earlier but put in later: still at the end
+    await addToPack({ text: '四', from: 'own', date: '2026-10-01' });
+    expect(await texts()).toEqual(['三', '一', '二', '四']);
+    await shiftPack(await packNow(), a.id, 1);
+    expect(await texts()).toEqual(['三', '二', '一', '四']);
+    const read = await readBackup(await makeBackup('pw'));
+    if (!read.locked) throw new Error('should be locked');
+    await db.delete();
+    await db.open();
+    await restoreBackup(await openBackup(read.sealed, 'pw'));
+    expect(await texts()).toEqual(['三', '二', '一', '四']);
   });
 
   it("puts away what was ticked once today's session is saved, and leaves the rest", async () => {

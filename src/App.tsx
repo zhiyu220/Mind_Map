@@ -412,6 +412,7 @@ function Main() {
         today={today}
         nextSession={settings.nextSession}
         pack={pack}
+        byHand={settings.packOrder === 'own'}
         onOpenRoad={() => setView({ kind: 'road', after: current })}
         onOpenPack={() => setView({ kind: 'pack', back: view })}
         onShow={lines => setView({ kind: 'show', lines })}
@@ -420,7 +421,7 @@ function Main() {
     );
   } else if (view?.kind === 'pack') {
     const back = view.back;
-    sheet = <PackSheet items={pack} todayMoods={notes.find(n => n.date === today)?.moods} onClose={() => setView(back)} />;
+    sheet = <PackSheet items={pack} todayMoods={notes.find(n => n.date === today)?.moods} arranged={settings.packOrder} onClose={() => setView(back)} />;
   } else if (view?.kind === 'show') {
     sheet = <ShowSheet lines={view.lines} last={sessions[sessions.length - 1]} road={roadOf(current)} onClose={() => setView({ kind: 'prep' })} />;
   }

@@ -642,6 +642,11 @@ html.covered-up body::after { content: ""; position: fixed; inset: 0; z-index: 9
 .pack-item .linkish { color: #6d7783; }
 .pack-item .chips { gap: 6px; margin-top: 4px; }
 .pack-item .chip { font-size: calc(13px * var(--fs)); padding: 4px 11px; }
+.pack-item .row-links { align-items: center; }
+.pack-move { display: flex; gap: 6px; margin-left: auto; }
+.pack-move button { display: grid; place-items: center; width: 34px; height: 30px; border: 1px solid var(--sheet-line); border-radius: 10px; background: none; color: #6d7783; padding: 0; }
+.pack-move button:disabled { opacity: .3; }
+.pack-move svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .pack-check { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
 .pack-check .toggle span { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.6; }
 .sheet-foot.center { flex-direction: column; justify-content: center; gap: 6px; }

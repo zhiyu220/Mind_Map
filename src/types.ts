@@ -110,6 +110,8 @@ export interface PackItem {
   part?: 'happened' | 'felt' | 'text';
   /** the group it sits in: a mood family's name (lib/moods.ts), 'lamp', or none yet */
   group?: string;
+  /** its place when the backpack is arranged by hand (自己排), from 0; none: after those, in the order they went in */
+  order?: number;
   /** ticked in 去說說話之前, to bring this time */
   chosen?: boolean;
   /** the session day it was brought to: then it's put away, out of the backpack */
@@ -141,4 +143,6 @@ export interface Settings {
   timeLock?: { on: boolean; from: string; to: string };
   /** 把這段路交給自己保管: how many sessions there were when it last asked (keep.ts) */
   keepAsked?: number;
+  /** how the backpack is arranged: by mood (the default), by time, or by hand; 去說說話之前 follows it too */
+  packOrder?: 'mood' | 'time' | 'own';
 }

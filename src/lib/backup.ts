@@ -125,14 +125,15 @@ function checkBackup(raw: unknown): Backup {
     for (const p of data.pack)
       if (
         !isObject(p) || !unique(p.id) || !isText(p.text) || !['diary', 'found', 'own'].includes(p.from as string) || !isDay(p.date) ||
-        !maybe(p.group, isText) || !maybe(p.brought, isDay) || !isTimestamp(p.createdAt)
+        !maybe(p.group, isText) || !maybe(p.brought, isDay) || !maybe(p.order, Number.isFinite) || !isTimestamp(p.createdAt)
       )
         throw new BadBackup('背包裡的東西不完整');
   }
   const st = data.settings as unknown;
   if (
     !isObject(st) || !maybe(st.customTopics, isWords) || !maybe(st.nextSession, isDay) ||
-    !maybe(st.timeLock, t => isObject(t) && typeof t.on === 'boolean' && isTime(t.from) && isTime(t.to))
+    !maybe(st.timeLock, t => isObject(t) && typeof t.on === 'boolean' && isTime(t.from) && isTime(t.to)) ||
+    !maybe(st.packOrder, v => ['mood', 'time', 'own'].includes(v as string))
   )
     throw new BadBackup('設定不完整');
   return { ...data, settings: { ...data.settings, customTopics: data.settings.customTopics ?? [] } };
