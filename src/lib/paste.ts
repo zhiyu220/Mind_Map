@@ -14,9 +14,6 @@ const FIELDS = {
   takeHome: ['想帶回家的一句', '今天想帶回家的一句', '帶回家的一句', '帶走的一句'],
   leave: ['先留在諮商室的', '今天先留在諮商室的', '留在諮商室的', '留下的一句']
 } as const;
-type Field = keyof typeof FIELDS;
-
-const ORDER: Field[] = ['weather', 'moods', 'topics', 'quote', 'notes', 'takeHome', 'leave'];
 
 /** What to copy to the chat app, so it answers in a shape this can read. */
 export function pastePrompt(customTopics: string[] = []): string {
@@ -56,19 +53,61 @@ const EMPTY = /^[（(]?(無|沒有|空|空白|略|n\/?a|none|-|—)[）)]?[。.]
 /** Takes the markdown a chat app likes to add off a line. */
 const bare = (line: string) => line.replace(/^\s*(?:#{1,6}\s*|>\s*|[-*•・]\s+|\d+[.、)]\s*)*/, '').replace(/\*\*|__/g, '').trim();
 
-const fieldOf = (label: string): Field | undefined => {
+type Table<F extends string> = Record<F, readonly string[]>;
+
+const fieldIn = <F extends string>(table: Table<F>, label: string): F | undefined => {
   const l = label.replace(/\s/g, '');
-  return ORDER.find(f => (FIELDS[f] as readonly string[]).includes(l));
+  return (Object.keys(table) as F[]).find(f => table[f].includes(l));
 };
 
 /** A heading at the start of a line: 【心情】…, [心情]…, or 心情：… (the last only for a known heading). */
-function heading(line: string): { label: string; field?: Field; rest: string } | null {
+function headingIn<F extends string>(table: Table<F>, line: string): { label: string; field?: F; rest: string } | null {
   const b = bare(line);
   const m = b.match(/^【([^】]{1,16})】\s*[:：]?\s*(.*)$/) || b.match(/^\[([^\]]{1,16})\]\s*[:：]?\s*(.*)$/);
-  if (m) return { label: m[1].trim(), field: fieldOf(m[1]), rest: m[2] };
+  if (m) return { label: m[1].trim(), field: fieldIn(table, m[1]), rest: m[2] };
   const c = b.match(/^([^:：]{1,10})[:：]\s*(.*)$/);
-  if (c && fieldOf(c[1])) return { label: c[1].trim(), field: fieldOf(c[1]), rest: c[2] };
+  if (c && fieldIn(table, c[1])) return { label: c[1].trim(), field: fieldIn(table, c[1]), rest: c[2] };
   return null;
+}
+const heading = (line: string) => headingIn(FIELDS, line);
+
+/**
+ * Cuts pasted text at its headings: what's under each known heading, and the rest (no heading, or one this
+ * doesn't know) kept as it was, so nothing pasted is lost. Empty answers (「無」「（空白）」) come back as ''.
+ */
+function splitIn<F extends string>(table: Table<F>, text: string): { get: (f: F) => string; rest: string } {
+  const parts: Partial<Record<F, string[]>> = {};
+  const extra: string[] = [];
+  let cur: F | null = null;
+  for (const line of text.replace(/\r\n?/g, '\n').split('\n')) {
+    if (CHATTER.test(bare(line))) continue;
+    const h = headingIn(table, line);
+    if (h) {
+      cur = h.field ?? null;
+      if (h.field) (parts[h.field] ??= []).push(h.rest);
+      else extra.push(`${h.label}：${h.rest}`.replace(/：$/, ''));
+      continue;
+    }
+    if (cur) parts[cur]!.push(line);
+    else extra.push(line);
+  }
+  const get = (f: F) => {
+    const v = clean((parts[f] ?? []).join('\n'));
+    return EMPTY.test(v) ? '' : v;
+  };
+  return { get, rest: clean(extra.join('\n')) };
+}
+
+/** Mood words: the ones in the wheel, and the ones that aren't (left for you to pick). */
+function moodsIn(text: string): { moods: string[]; otherMoods: string[] } {
+  const out = { moods: [] as string[], otherMoods: [] as string[] };
+  for (const word of words(text)) {
+    const m = moodOf(word);
+    if (m) {
+      if (!out.moods.includes(m)) out.moods.push(m);
+    } else if (!out.otherMoods.includes(word)) out.otherMoods.push(word);
+  }
+  return out;
 }
 
 const clean = (text: string) =>
@@ -106,37 +145,10 @@ const norm = (s: string) => s.replace(/[/／、\s]/g, '');
  * so nothing pasted is lost.
  */
 export function parsePasted(text: string, customTopics: string[] = []): Pasted {
-  const parts: Partial<Record<Field, string[]>> = {};
-  const extra: string[] = [];
-  let cur: Field | null = null;
-  for (const line of text.replace(/\r\n?/g, '\n').split('\n')) {
-    if (CHATTER.test(bare(line))) continue;
-    const h = heading(line);
-    if (h) {
-      cur = h.field ?? null;
-      if (h.field) (parts[h.field] ??= []).push(h.rest);
-      else extra.push(`${h.label}：${h.rest}`.replace(/：$/, ''));
-      continue;
-    }
-    if (cur) parts[cur]!.push(line);
-    else extra.push(line);
-  }
-  const get = (f: Field) => {
-    const v = clean((parts[f] ?? []).join('\n'));
-    return EMPTY.test(v) ? '' : v;
-  };
-
-  const out: Pasted = { moods: [], otherMoods: [], topics: [] };
+  const { get, rest } = splitIn(FIELDS, text);
+  const out: Pasted = { ...moodsIn(get('moods')), topics: [] };
   const notes: string[] = [];
-  const w = get('weather');
-  out.weather = weatherOf(w);
-
-  for (const word of words(get('moods'))) {
-    const m = moodOf(word);
-    if (m) {
-      if (!out.moods.includes(m)) out.moods.push(m);
-    } else if (!out.otherMoods.includes(word)) out.otherMoods.push(word);
-  }
+  out.weather = weatherOf(get('weather'));
 
   const t = get('topics');
   if (t) {
@@ -160,7 +172,6 @@ export function parsePasted(text: string, customTopics: string[] = []): Pasted {
   if (quote) out.quote = quote;
   const n = get('notes');
   if (n) notes.unshift(n);
-  const rest = clean(extra.join('\n'));
   if (rest) notes.push(rest);
   if (notes.length) out.notes = notes.join('\n\n');
   const take = unquote(get('takeHome').replace(/\n/g, ' '));
@@ -170,8 +181,56 @@ export function parsePasted(text: string, customTopics: string[] = []): Pasted {
   return out;
 }
 
+/** 路上的一天: the headings of a diary page, in the order they're asked for. */
+const DAY_FIELDS = {
+  weather: ['天氣', '心裡的天氣', '今天的天氣', '那天的天氣'],
+  moods: ['心情', '情緒', '今天的心情'],
+  happened: ['今天發生了什麼', '發生了什麼', '發生的事', '今天發生的事', '那天發生了什麼'],
+  felt: ['心裡的感覺', '感覺', '感受', '心裡的感受', '心情感受'],
+  text: ['其他想寫的', '其他', '還想寫的', '筆記', '內容', '重點', '摘要', '整理']
+} as const;
+
+/** What to copy to the chat app for a day on the road, so it answers in the shape of a diary page. */
+export function dayPastePrompt(): string {
+  return [
+    '請幫我把剛剛說的今天的事，照下面的格式整理成一篇日記。',
+    '每個標題照抄、放在一行的開頭，內容寫在標題後面或下一行；沒有的就空著，不要加別的標題，也不要用表格。',
+    '',
+    `【天氣】從「${Object.values(WEATHER_NAME).join('、')}」選一個，代表我今天心裡的天氣`,
+    '【心情】幾個詞，用頓號分開，例如：焦慮、疲累、被理解',
+    '【今天發生了什麼】用我的口吻，照發生的順序寫',
+    '【心裡的感覺】用我的口吻，寫我當時和現在的感覺',
+    '【其他想寫的】其他想記下來的，一句一行'
+  ].join('\n');
+}
+
+export interface DayPasted {
+  weather?: Weather;
+  moods: string[];
+  otherMoods: string[];
+  happened?: string;
+  felt?: string;
+  text?: string;
+}
+
+/** Splits a pasted diary page by its headings; what has no heading goes to 其他想寫的. */
+export function parseDayPasted(text: string): DayPasted {
+  const { get, rest } = splitIn(DAY_FIELDS, text);
+  const out: DayPasted = { weather: weatherOf(get('weather')), ...moodsIn(get('moods')) };
+  if (!out.weather) delete out.weather;
+  const happened = get('happened');
+  if (happened) out.happened = happened;
+  const felt = get('felt');
+  if (felt) out.felt = felt;
+  const other = [get('text'), rest].filter(Boolean).join('\n\n');
+  if (other) out.text = other;
+  return out;
+}
+
 /** True when the paste had nothing this could place. */
-export const pastedNothing = (p: Pasted) => !p.weather && !p.moods.length && !p.otherMoods.length && !p.topics.length && !p.quote && !p.notes && !p.takeHome && !p.leave;
+export const pastedNothing = (p: Pasted | DayPasted) =>
+  'topics' in p ? sessionNothing(p) : !p.weather && !p.moods.length && !p.otherMoods.length && !p.happened && !p.felt && !p.text;
+const sessionNothing = (p: Pasted) => !p.weather && !p.moods.length && !p.otherMoods.length && !p.topics.length && !p.quote && !p.notes && !p.takeHome && !p.leave;
 
 /**
  * 點一句: what's already written, cut into sentences to tap one as 印象最深的一句話.
