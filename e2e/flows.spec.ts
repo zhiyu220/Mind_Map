@@ -263,6 +263,12 @@ test('想帶去說: words from the diary go in the backpack, sealed, and only th
   await page.getByRole('button', { name: '放進去' }).click();
   await page.getByRole('radio', { name: '依時間' }).click();
   await expect(page.locator('.pack-item')).toHaveCount(2);
+  // 自己排: move the newer one up
+  await page.getByRole('radio', { name: '自己排' }).click();
+  await expect(page.locator('.pack-item').first()).toContainText('是一直在想別人會不會不高興');
+  await page.locator('.pack-item', { hasText: '媽媽那通電話' }).getByRole('button', { name: '往上移' }).click();
+  await expect(page.locator('.pack-item').first()).toContainText('媽媽那通電話');
+  await expect(page.locator('.pack-item').first().getByRole('button', { name: '往上移' })).toBeDisabled();
   await page.getByRole('button', { name: '關閉' }).click();
   await page.getByRole('button', { name: '關閉' }).click();
 
@@ -275,6 +281,8 @@ test('想帶去說: words from the diary go in the backpack, sealed, and only th
   await page.locator('#next-session').fill(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`);
   await page.getByRole('button', { name: '好' }).click();
   await page.getByRole('button', { name: /明天要去說說話了/ }).click();
+  // listed in the order arranged by hand
+  await expect(page.locator('.pack-check li').first()).toContainText('媽媽那通電話');
   await page.getByRole('checkbox', { name: /媽媽那通電話/ }).check();
   await page.getByRole('button', { name: '拿給諮商師看（1 則）' }).click();
   const shown = page.locator('section[aria-label="這次想說的"]');

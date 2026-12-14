@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type RefObject } from 'react';
 import type { PackItem, RoadNote, Session, Weather } from '../types';
 import { MOOD_FAMILIES } from '../lib/moods';
 import { short, todayKey } from '../lib/dates';
-import { addToPack, deleteFromPack, movePack } from '../lib/store';
+import { addToPack, deleteFromPack, movePack, packByHand, packByTime, shiftPack } from '../lib/store';
+import { saveSettings } from '../db';
 import { useToast } from './Toast';
 
 /** The dot by each mood family's name in the backpack, heavy to light. */
@@ -109,20 +110,27 @@ export function PackPicker({ root }: { root: RefObject<HTMLElement | null> }) {
   );
 }
 
-/** 想帶去說: the backpack. Grouped by the mood of the day each sentence came from, or in the order they went in. */
-export function PackSheet({ items, todayMoods, onClose }: { items: PackItem[]; todayMoods?: string[]; onClose: () => void }) {
-  const [order, setOrder] = useState<'mood' | 'time'>('mood');
+type PackOrder = 'mood' | 'time' | 'own';
+
+/**
+ * 想帶去說: the backpack. Grouped by the mood of the day each sentence came from, in the order they went in,
+ * or arranged by hand (自己排). The choice is remembered, and 去說說話之前 lists them the same way.
+ */
+export function PackSheet({ items, todayMoods, arranged = 'mood', onClose }: { items: PackItem[]; todayMoods?: string[]; arranged?: PackOrder; onClose: () => void }) {
+  const [order, setOrderNow] = useState<PackOrder>(arranged);
+  const setOrder = (o: PackOrder) => (setOrderNow(o), saveSettings({ packOrder: o }));
   const [moving, setMoving] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [writing, setWriting] = useState(false);
   const [text, setText] = useState('');
   const say = useToast();
-  const byTime = [...items].sort((a, b) => a.date.localeCompare(b.date) || a.createdAt - b.createdAt);
+  const byTime = packByTime(items);
+  const byHand = packByHand(items);
 
-  const card = (p: PackItem) => (
+  const card = (p: PackItem, i: number) => (
     <li key={p.id} className="pack-item">
       <span className="pack-text">{p.text}</span>
-      <small>{fromLine(p)}{order === 'time' && p.group ? ` · ${groupName(p.group)}` : ''}</small>
+      <small>{fromLine(p)}{order !== 'mood' && p.group ? ` · ${groupName(p.group)}` : ''}</small>
       {moving === p.id ? (
         <div className="chips small" role="group" aria-label="換到哪一格">
           {GROUPS.map(g => (
@@ -142,6 +150,16 @@ export function PackSheet({ items, todayMoods, onClose }: { items: PackItem[]; t
         <div className="row-links">
           <button className="linkish small" type="button" onClick={() => setMoving(p.id)}>換一格</button>
           <button className="linkish small" type="button" onClick={() => setConfirm(p.id)}>拿出來</button>
+          {order === 'own' && (
+            <span className="pack-move">
+              <button type="button" aria-label="往上移" disabled={i === 0} onClick={() => shiftPack(items, p.id, -1)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 15l6-6 6 6" /></svg>
+              </button>
+              <button type="button" aria-label="往下移" disabled={i === byHand.length - 1} onClick={() => shiftPack(items, p.id, 1)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" /></svg>
+              </button>
+            </span>
+          )}
         </div>
       )}
     </li>
@@ -171,8 +189,10 @@ export function PackSheet({ items, todayMoods, onClose }: { items: PackItem[]; t
           <div className="seg" role="radiogroup" aria-label="怎麼排">
             <button type="button" role="radio" aria-checked={order === 'mood'} onClick={() => setOrder('mood')}>依心情</button>
             <button type="button" role="radio" aria-checked={order === 'time'} onClick={() => setOrder('time')}>依時間</button>
+            <button type="button" role="radio" aria-checked={order === 'own'} onClick={() => setOrder('own')}>自己排</button>
           </div>
         )}
+        {order === 'own' && items.length > 1 && <p className="tiny">用右邊的箭頭往上、往下移。去說說話之前也會照這個順序。</p>}
         {order === 'mood' ? (
           GROUPS.map(g => {
             const list = byTime.filter(p => p.group === g.id || (!g.id && !GROUPS.some(x => x.id && x.id === p.group)));
@@ -184,7 +204,7 @@ export function PackSheet({ items, todayMoods, onClose }: { items: PackItem[]; t
             ) : null;
           })
         ) : (
-          <ul className="pack-list">{byTime.map(card)}</ul>
+          <ul className="pack-list">{(order === 'own' ? byHand : byTime).map(card)}</ul>
         )}
         {!items.length && !writing && <p className="tiny">背包還是空的。</p>}
         {writing ? (
