@@ -7,6 +7,7 @@ import { TimeLockGroup } from './TimeLock';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { canUseFaceId } from '../lib/faceid';
 import { addFace, changePin, getLockbox, removeFace, removePin, setPin as lockWith } from '../lib/lockbox';
+import { makeReadable, READABLE_NAME } from '../lib/readable';
 import { BACKUP_NAME, BadBackup, beforeRestoreAt, compareBackup, lastExport, makeBackup, openBackup, readBackup, recordExport, restoreBackup, shareOrDownload, undoRestore, type Backup } from '../lib/backup';
 import type { Sealed } from '../lib/crypto';
 import { clientId, disconnect, isConnected, needsReconnect, playlistInfo, playlistUrl, startSpotifyLogin } from '../lib/spotify';
@@ -296,6 +297,7 @@ function BackupGroup() {
   const [last, setLast] = useState<Awaited<ReturnType<typeof lastExport>>>(null);
   const [kept, setKept] = useState<boolean | null>(null);
   const [before, setBefore] = useState<number | null>(null);
+  const [reading, setReading] = useState(false);
 
   // facts only: when you last exported, and whether the phone promised to keep the data
   const refresh = () => {
@@ -320,6 +322,17 @@ function BackupGroup() {
       }
     } catch {
       say('匯出沒有成功，紀錄都還在手機裡，可以再試一次');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const doReadable = async () => {
+    setBusy(true);
+    try {
+      if (await shareOrDownload(await makeReadable())) setReading(false);
+    } catch {
+      say('匯出沒有成功，可以再試一次');
     } finally {
       setBusy(false);
     }
@@ -366,11 +379,23 @@ function BackupGroup() {
             <button className="ghost" type="button" onClick={() => (setMaking(false), setPw(''), setPw2(''))}>算了</button>
           </div>
         </div>
-      ) : (
-        <div className="row-buttons">
-          <button className="pill sm" type="button" onClick={() => setMaking(true)}>匯出備份</button>
-          <button className="pill sm" type="button" onClick={() => file.current?.click()}>從備份還原</button>
+      ) : reading ? (
+        <div className="backup-form">
+          <p className="tiny">把所有紀錄照日期排好，存成一個網頁檔（{READABLE_NAME}），手機或電腦點開就能看，也可以印出來。</p>
+          <p className="tiny">這份<b>沒有上鎖</b>，拿到檔案的人都看得到；也不能拿來還原，要換手機請用上面的備份。</p>
+          <div className="row-buttons">
+            <button className="pill sm" type="button" disabled={busy} onClick={doReadable}>匯出</button>
+            <button className="ghost" type="button" onClick={() => setReading(false)}>算了</button>
+          </div>
         </div>
+      ) : (
+        <>
+          <div className="row-buttons">
+            <button className="pill sm" type="button" onClick={() => setMaking(true)}>匯出備份</button>
+            <button className="pill sm" type="button" onClick={() => file.current?.click()}>從備份還原</button>
+          </div>
+          <button className="linkish small" type="button" onClick={() => setReading(true)}>匯出成可以直接看的檔案</button>
+        </>
       )}
       {before && !restore && (
         <button className="linkish small" type="button" onClick={back}>

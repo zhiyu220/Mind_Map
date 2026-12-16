@@ -144,6 +144,24 @@ test('a backup made with a PIN set restores what was written', async ({ page }) 
   expect(await onDisk(page)).not.toContain('要帶去說的事');
 });
 
+test('the readable export opens as plain text, even with a PIN set', async ({ page }) => {
+  await recordToday(page);
+  await writeOnTheRoad(page, '想讀回來的一天');
+  await setPin(page, '135790');
+
+  await openSettings(page);
+  await page.getByRole('button', { name: '匯出成可以直接看的檔案' }).click();
+  await expect(page.getByText('沒有上鎖', { exact: false }).first()).toBeVisible();
+  const download = page.waitForEvent('download');
+  await page.getByRole('button', { name: '匯出', exact: true }).click();
+  const got = await download;
+  const html = await (await import('node:fs/promises')).readFile(await got.path(), 'utf8');
+  expect(html).toContain('想讀回來的一天');
+  expect(html).toContain('1 次諮商、1 天日記');
+  // still sealed on the phone
+  expect(await onDisk(page)).not.toContain('想讀回來的一天');
+});
+
 test('with a PIN, a session closed halfway is sealed too, and picked up again', async ({ page }) => {
   await setPin(page, '135790');
   await page.getByRole('button', { name: '記下今天' }).click();
